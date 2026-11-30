@@ -299,12 +299,22 @@ class ApiService {
   /// 1. Login Pegawai
   static Future<Map<String, dynamic>> login(String nik, String password) async {
     final envHost = _envApiHost.trim().replaceAll(RegExp(r'/+$'), '');
+    String? savedOverride = _runtimeHostOverride;
+    if ((savedOverride == null || savedOverride.isEmpty) && envHost.isEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        savedOverride = prefs.getString(_prefHostOverrideKey);
+      } catch (_) {}
+    }
+
     final candidates = <String>[
       if (envHost.isNotEmpty)
         envHost
       else if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
-        if (_runtimeHostOverride != null && _runtimeHostOverride!.isNotEmpty)
-          _runtimeHostOverride!,
+        if (savedOverride != null &&
+            savedOverride.isNotEmpty &&
+            savedOverride != 'http://10.0.2.2:8000')
+          savedOverride,
         'http://127.0.0.1:8000',
         'http://10.0.2.2:8000',
       ] else
@@ -313,10 +323,16 @@ class ApiService {
     final uniqueHosts = candidates.toSet().toList();
 
     bool hadTimeout = false;
+    bool hadConnectionError = false;
     final deviceInfo = await AuditLogService.getDeviceInfo();
 
     for (final host in uniqueHosts) {
       final url = Uri.parse('$host/api/v1/login');
+      // 10.0.2.2 hanya berlaku di Emulator Android (merespons <1s).
+      // Gunakan timeout singkat 4 detik agar HP fisik tidak menunggu lama sebelum gagal.
+      final loginTimeout = host == 'http://10.0.2.2:8000'
+          ? const Duration(seconds: 4)
+          : const Duration(seconds: 10);
       try {
         final response = await http
             .post(
@@ -328,7 +344,7 @@ class ApiService {
               },
               body: jsonEncode({'nik': nik, 'password': password}),
             )
-            .timeout(const Duration(seconds: 12));
+            .timeout(loginTimeout);
 
         if (!kIsWeb &&
             defaultTargetPlatform == TargetPlatform.android &&
@@ -358,12 +374,30 @@ class ApiService {
         return data;
       } on TimeoutException {
         hadTimeout = true;
-      } catch (_) {}
+      } catch (e) {
+        hadConnectionError = true;
+        if (kDebugMode) {
+          debugPrint('ApiService.login gagal ke $url: $e');
+        }
+      }
+    }
+
+    if (kDebugMode &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        envHost.isEmpty) {
+      return {
+        'success': false,
+        'message':
+            'Server lokal tidak terjangkau dari HP (${uniqueHosts.join(', ')}). '
+            'Jalankan "adb reverse tcp:8000 tcp:8000" pada device yang aktif, '
+            'atau run dengan --dart-define=API_HOST=http://<IP_PC>:8000.',
+      };
     }
 
     return {
       'success': false,
-      'message': hadTimeout
+      'message': hadTimeout && !hadConnectionError
           ? 'Koneksi ke server login melebihi batas waktu. Periksa koneksi jaringan Anda.'
           : 'Gagal terhubung ke server autentikasi. Pastikan server aktif dan jaringan terhubung.',
     };

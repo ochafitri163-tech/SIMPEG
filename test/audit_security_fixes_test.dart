@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -302,6 +303,17 @@ void main() {
 
     final updatedSwitch = tester.widget<SwitchListTile>(switchFinder);
     expect(updatedSwitch.value, isTrue);
+  });
+
+  test('ApiService.login provides Android debug guidance when local hosts fail', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      final res = await ApiService.login('1711179', 'wrong');
+      expect(res['success'], isFalse);
+      expect(res['message'].toString(), contains('adb reverse tcp:8000 tcp:8000'));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }
 
