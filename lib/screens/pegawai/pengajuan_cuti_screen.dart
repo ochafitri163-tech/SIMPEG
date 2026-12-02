@@ -1,9 +1,12 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import '../../models/cuti_service.dart';
 import '../../models/pengaduan_model.dart' show formatTanggalIndonesia;
 import '../../models/user_role.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 import 'surat_cuti_screen.dart';
 
 /// Halaman **Data & Surat Izin Cuti Pegawai** (View dari inputan Web).
@@ -64,16 +67,28 @@ class _PengajuanCutiScreenState extends State<PengajuanCutiScreen>
       child: _isApprover && _tabController != null
           ? Column(
               children: [
-                Container(
-                  color: AppColors.card(context),
+                GlassSurface(
+                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  padding: const EdgeInsets.all(4),
+                  borderRadius: 14,
+                  blurSigma: 12,
                   child: TabBar(
                     controller: _tabController,
-                    labelColor: _navy,
+                    labelColor: Colors.white,
                     unselectedLabelColor: AppColors.textSecondary(context),
-                    indicatorColor: _navy,
-                    indicatorWeight: 3,
+                    indicator: BoxDecoration(
+                      color: _navy,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    dividerColor: Colors.transparent,
                     labelStyle: const TextStyle(
                         fontWeight: FontWeight.w700, fontSize: 13),
+                    unselectedLabelStyle: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 13),
                     tabs: const [
                       Tab(text: 'Cuti Saya'),
                       Tab(text: 'Kelola & Verifikasi'),
@@ -272,26 +287,29 @@ class _CutiTabViewState extends State<CutiTabView>
 
                     // 4. Daftar Pengajuan Cuti
                     if (filteredItems.isEmpty)
-                      Container(
+                      GlassSurface(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 34),
-                        decoration: BoxDecoration(
-                          color: AppColors.card(context),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.divider(context)),
-                        ),
+                        borderRadius: 18,
+                        blurSigma: 14,
                         child: Column(
                           children: [
-                            Icon(Icons.event_busy_rounded,
-                                size: 44,
-                                color: AppColors.textSecondary(context)
-                                    .withValues(alpha: 0.55)),
-                            const SizedBox(height: 10),
+                            const GlassIconBox(
+                              icon: Icons.event_busy_rounded,
+                              color: _accent,
+                              size: 52,
+                              iconSize: 25,
+                              borderRadius: 15,
+                            ),
+                            const SizedBox(height: 12),
                             Text(
                               'Belum ada data cuti${_selectedTahun != null ? ' untuk tahun $_selectedTahun' : ''}.',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 13.5),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                                color: AppColors.textPrimary(context),
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -320,31 +338,26 @@ class _CutiTabViewState extends State<CutiTabView>
   }
 
   Widget _buildSummaryCard(CutiSummary s) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final progress = s.kuotaTahunan > 0
         ? (s.cutiTahunanTerpakai / s.kuotaTahunan).clamp(0.0, 1.0)
         : 0.0;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.divider(context)),
-        boxShadow: AppColors.cardShadow(context),
-      ),
+    return GlassSurface(
+      padding: const EdgeInsets.all(16),
+      borderRadius: 18,
+      blurSigma: 14,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: _accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.date_range_rounded,
-                    color: _accent, size: 18),
+              const GlassIconBox(
+                icon: Icons.date_range_rounded,
+                color: _accent,
+                size: 38,
+                iconSize: 19,
+                borderRadius: 11,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -355,9 +368,10 @@ class _CutiTabViewState extends State<CutiTabView>
                       widget.manageAll
                           ? 'Rekap Cuti Pegawai (${_selectedTahun ?? 'Semua Tahun'})'
                           : 'Hak Cuti Tahunan ${s.tahun}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 13.5,
+                        color: AppColors.textPrimary(context),
                       ),
                     ),
                     Text(
@@ -375,16 +389,16 @@ class _CutiTabViewState extends State<CutiTabView>
             ],
           ),
           if (!widget.manageAll) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(
                 value: progress,
-                minHeight: 7,
-                backgroundColor: _accent.withValues(alpha: 0.12),
+                minHeight: 8,
+                backgroundColor: AppColors.divider(context),
                 valueColor: AlwaysStoppedAnimation<Color>(
                   s.sisaCutiTahunan <= 2
-                      ? const Color(0xFFE67E22)
+                      ? const Color(0xFFD97706)
                       : _accent,
                 ),
               ),
@@ -393,7 +407,11 @@ class _CutiTabViewState extends State<CutiTabView>
           const SizedBox(height: 12),
           Row(
             children: [
-              _statPill('Total', s.totalPengajuan, _navy),
+              _statPill(
+                'Total',
+                s.totalPengajuan,
+                isDark ? const Color(0xFF60A5FA) : _navy,
+              ),
               const SizedBox(width: 6),
               _statPill('Pending', s.pending, const Color(0xFFD97706)),
               const SizedBox(width: 6),
@@ -408,12 +426,17 @@ class _CutiTabViewState extends State<CutiTabView>
   }
 
   Widget _statPill(String label, int count, Color color) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.09),
-          borderRadius: BorderRadius.circular(9),
+          color: color.withValues(alpha: isDark ? 0.16 : 0.09),
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(
+            color: color.withValues(alpha: isDark ? 0.30 : 0.20),
+            width: 1,
+          ),
         ),
         child: Column(
           children: [
@@ -425,14 +448,16 @@ class _CutiTabViewState extends State<CutiTabView>
                 fontSize: 14,
               ),
             ),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: color,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -444,45 +469,30 @@ class _CutiTabViewState extends State<CutiTabView>
   Widget _buildLatestStatusCard(PengajuanCuti latest) {
     final isApproved = latest.status == StatusCuti.disetujui;
     final isRejected = latest.status == StatusCuti.ditolak;
-    final borderColor = isApproved
-        ? const Color(0xFF86EFAC)
-        : (isRejected ? const Color(0xFFFCA5A5) : const Color(0xFFFCD34D));
-    final badgeBg = isApproved
-        ? const Color(0xFFDCFCE7)
-        : (isRejected ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7));
-    final badgeText = isApproved
-        ? const Color(0xFF15803D)
-        : (isRejected ? const Color(0xFFB91C1C) : const Color(0xFFB45309));
+    final statusColor = isApproved
+        ? const Color(0xFF16A34A)
+        : (isRejected ? const Color(0xFFDC2626) : const Color(0xFFD97706));
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor, width: 1.2),
-        boxShadow: AppColors.cardShadow(context),
-      ),
+    return GlassSurface(
+      tintColor: statusColor,
+      borderRadius: 18,
+      blurSigma: 14,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  isApproved
-                      ? Icons.check_circle_outline_rounded
-                      : (isRejected
-                          ? Icons.cancel_outlined
-                          : Icons.schedule_rounded),
-                  color: badgeText,
-                  size: 21,
-                ),
+              GlassIconBox(
+                icon: isApproved
+                    ? Icons.check_circle_outline_rounded
+                    : (isRejected
+                        ? Icons.cancel_outlined
+                        : Icons.schedule_rounded),
+                color: statusColor,
+                size: 40,
+                iconSize: 21,
+                borderRadius: 12,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -501,28 +511,19 @@ class _CutiTabViewState extends State<CutiTabView>
                     const SizedBox(height: 2),
                     Text(
                       '${latest.jenis} — ${latest.jumlahHari} Hari Kerja',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary(context),
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(7),
-                ),
-                child: Text(
-                  latest.status.displayLabel.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: badgeText,
-                  ),
-                ),
+              const SizedBox(width: 6),
+              StatusBadge(
+                label: latest.status.displayLabel.toUpperCase(),
+                color: statusColor,
               ),
             ],
           ),
@@ -539,7 +540,11 @@ class _CutiTabViewState extends State<CutiTabView>
           if (isApproved) ...[
             Text(
               'Surat Keputusan Izin Cuti Resmi No: ${latest.noSurat} telah diterbitkan oleh Bagian SDM.',
-              style: const TextStyle(fontSize: 12.5, height: 1.35),
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.35,
+                color: AppColors.textPrimary(context),
+              ),
             ),
             if (latest.catatanApprover != null) ...[
               const SizedBox(height: 4),
@@ -553,18 +558,31 @@ class _CutiTabViewState extends State<CutiTabView>
               ),
             ],
             const SizedBox(height: 10),
-            SizedBox(
+            Container(
               width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [_navy, Color(0xFF1D4ED8)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.24),
+                ),
+              ),
               child: ElevatedButton.icon(
                 onPressed: () => _bukaSurat(latest),
                 icon: const Icon(Icons.print_rounded, size: 16),
                 label: const Text('Cetak Surat Izin Cuti Resmi'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _navy,
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 11),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                      borderRadius: BorderRadius.circular(11)),
                 ),
               ),
             ),
@@ -593,13 +611,11 @@ class _CutiTabViewState extends State<CutiTabView>
   }
 
   Widget _buildFilterSection(List<int?> years, int visibleCount) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.divider(context)),
-      ),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return GlassSurface(
+      padding: const EdgeInsets.all(14),
+      borderRadius: 18,
+      blurSigma: 14,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -619,11 +635,21 @@ class _CutiTabViewState extends State<CutiTabView>
                         },
                       )
                     : null,
+                filled: true,
+                fillColor: isDark
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : Colors.white.withValues(alpha: 0.65),
                 isDense: true,
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: AppColors.divider(context)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: AppColors.divider(context)),
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -639,10 +665,13 @@ class _CutiTabViewState extends State<CutiTabView>
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
+                    Text(
                       'Tahun:',
-                      style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary(context),
+                      ),
                     ),
                     const SizedBox(width: 8),
                     DropdownButton<int?>(
@@ -655,9 +684,11 @@ class _CutiTabViewState extends State<CutiTabView>
                               value: y,
                               child: Text(
                                 y == null ? 'Semua Tahun' : '$y',
-                                style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary(context),
+                                ),
                               ),
                             ),
                           )
@@ -697,7 +728,15 @@ class _CutiTabViewState extends State<CutiTabView>
                       label: Text(entry.$2,
                           style: const TextStyle(fontSize: 11.5)),
                       selected: _statusFilter == entry.$1,
-                      selectedColor: _accent.withValues(alpha: 0.18),
+                      selectedColor: _accent.withValues(alpha: 0.22),
+                      backgroundColor: isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : Colors.white.withValues(alpha: 0.55),
+                      side: BorderSide(
+                        color: _statusFilter == entry.$1
+                            ? _accent.withValues(alpha: 0.45)
+                            : AppColors.divider(context),
+                      ),
                       onSelected: (_) {
                         if (_statusFilter == entry.$1) return;
                         setState(() => _statusFilter = entry.$1);
@@ -715,21 +754,18 @@ class _CutiTabViewState extends State<CutiTabView>
   }
 
   Widget _buildCutiCard(PengajuanCuti c) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isApproved = c.status == StatusCuti.disetujui;
     final isRejected = c.status == StatusCuti.ditolak;
     final statusColor = isApproved
         ? const Color(0xFF16A34A)
         : (isRejected ? const Color(0xFFDC2626) : const Color(0xFFD97706));
 
-    return Container(
+    return GlassSurface(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.divider(context)),
-        boxShadow: AppColors.cardShadow(context),
-      ),
+      padding: const EdgeInsets.all(16),
+      borderRadius: 18,
+      blurSigma: 14,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -756,8 +792,11 @@ class _CutiTabViewState extends State<CutiTabView>
                     children: [
                       Text(
                         c.namaPegawai,
-                        style: const TextStyle(
-                            fontSize: 13.5, fontWeight: FontWeight.w800),
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary(context),
+                        ),
                       ),
                       Text(
                         'NIK ${c.nik} • ${c.unitKerja}',
@@ -769,29 +808,37 @@ class _CutiTabViewState extends State<CutiTabView>
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 StatusBadge(label: c.status.label, color: statusColor),
               ],
             ),
-            const Divider(height: 18),
+            Divider(height: 18, color: AppColors.divider(context)),
           ] else ...[
             Row(
               children: [
-                const Icon(Icons.event_note_rounded, size: 18, color: _accent),
-                const SizedBox(width: 8),
+                const GlassIconBox(
+                  icon: Icons.event_note_rounded,
+                  color: _accent,
+                  size: 34,
+                  iconSize: 17,
+                  borderRadius: 10,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     c.jenis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: _accent,
+                      color: isDark ? const Color(0xFF38BDF8) : _accent,
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 StatusBadge(label: c.status.label, color: statusColor),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
           ],
 
           if (widget.manageAll)
@@ -799,10 +846,10 @@ class _CutiTabViewState extends State<CutiTabView>
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
                 c.jenis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
-                  color: _accent,
+                  color: isDark ? const Color(0xFF38BDF8) : _accent,
                 ),
               ),
             ),
@@ -814,10 +861,13 @@ class _CutiTabViewState extends State<CutiTabView>
             children: [
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted(context),
-                  borderRadius: BorderRadius.circular(6),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.white.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: AppColors.divider(context)),
                 ),
                 child: Text(
                   c.noSurat,
@@ -842,12 +892,20 @@ class _CutiTabViewState extends State<CutiTabView>
           const SizedBox(height: 8),
           Text(
             '${formatTanggalIndonesia(c.tanggalMulai)} s/d ${formatTanggalIndonesia(c.tanggalSelesai)}',
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary(context),
+            ),
           ),
           const SizedBox(height: 5),
           Text(
             c.alasan,
-            style: const TextStyle(fontSize: 12.5, height: 1.4),
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.4,
+              color: AppColors.textPrimary(context),
+            ),
           ),
           if (c.alamatCuti.isNotEmpty && c.alamatCuti != '-') ...[
             const SizedBox(height: 4),
@@ -863,10 +921,13 @@ class _CutiTabViewState extends State<CutiTabView>
             const SizedBox(height: 8),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
+                color: statusColor.withValues(alpha: isDark ? 0.16 : 0.09),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: statusColor.withValues(alpha: isDark ? 0.30 : 0.22),
+                ),
               ),
               child: Text(
                 '${c.catatanApprover ?? 'Keputusan diproses'}${c.diputuskanOleh != null ? ' — Oleh: ${c.diputuskanOleh}' : ''}',
@@ -885,11 +946,19 @@ class _CutiTabViewState extends State<CutiTabView>
                 icon: const Icon(Icons.description_outlined, size: 15),
                 label: Text(
                   isApproved ? 'Cetak Surat Cuti' : 'Pratinjau Surat',
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                      fontSize: 11.5, fontWeight: FontWeight.w600),
                 ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: _accent,
-                  side: const BorderSide(color: _accent),
+                  foregroundColor:
+                      isDark ? const Color(0xFF38BDF8) : _accent,
+                  backgroundColor: isDark
+                      ? Colors.white.withValues(alpha: 0.06)
+                      : Colors.white.withValues(alpha: 0.65),
+                  side: BorderSide(
+                    color: (isDark ? const Color(0xFF38BDF8) : _accent)
+                        .withValues(alpha: 0.55),
+                  ),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 ),
@@ -919,6 +988,9 @@ class _CutiTabViewState extends State<CutiTabView>
                             fontSize: 11.5, fontWeight: FontWeight.w700)),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFFDC2626),
+                      backgroundColor: isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : Colors.white.withValues(alpha: 0.65),
                       side: const BorderSide(color: Color(0xFFDC2626)),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 6),
@@ -932,6 +1004,9 @@ class _CutiTabViewState extends State<CutiTabView>
                         style: TextStyle(
                             fontSize: 11.5, fontWeight: FontWeight.w600)),
                     style: OutlinedButton.styleFrom(
+                      backgroundColor: isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : Colors.white.withValues(alpha: 0.65),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 6),
                     ),
@@ -1017,12 +1092,36 @@ class _VerifikasiCutiSheetState extends State<VerifikasiCutiSheet> {
     return Padding(
       padding:
           EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1B2230) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [
+                        const Color(0xFF131D30).withValues(alpha: 0.90),
+                        const Color(0xFF0E1624).withValues(alpha: 0.84),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.92),
+                        const Color(0xFFF3F8FD).withValues(alpha: 0.86),
+                      ],
+              ),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(
+                top: BorderSide(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.16)
+                      : Colors.white.withValues(alpha: 0.95),
+                ),
+              ),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1165,6 +1264,8 @@ class _VerifikasiCutiSheetState extends State<VerifikasiCutiSheet> {
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 }

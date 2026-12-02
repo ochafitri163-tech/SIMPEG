@@ -2,19 +2,16 @@ import 'package:flutter/material.dart';
 import '../../models/pengaduan_model.dart';
 import '../../models/pengaduan_service.dart';
 import '../../models/user_role.dart';
-import 'detail_pengaduan_screen.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
+import 'detail_pengaduan_screen.dart';
 
 /// Layar Riwayat Pengaduan yang dipakai bersama oleh SEMUA role
-/// (Kadiv, KSPI, TPDPK, SDM, dan bisa juga Direktur). Menampilkan seluruh
-/// pengaduan yang relevan dengan role tersebut, lengkap dengan filter
-/// status (Semua / Diproses / Selesai / Diarsipkan) & pencarian ke halaman
-/// detail.
-///
-/// Sumber data: [PengaduanService.untukRoleSebagaiObjek], sehingga tiap
-/// role melihat daftar sesuai kewenangannya. Layar ini sengaja read-only —
-/// aksi (verifikasi/approval/investigasi) tetap dilakukan dari dashboard
-/// masing-masing role.
+/// (Kadiv, KSPI, TPDPK, SDM, Pegawai, dan Direktur). Menampilkan seluruh
+/// pengaduan yang relevan dengan role tersebut dalam gaya frosted glassmorphism
+/// lengkap dengan filter status (Semua / Diproses / Selesai / Diarsipkan) dan
+/// akses menuju halaman detail.
 class RiwayatPengaduanScreen extends StatefulWidget {
   final AppUser user;
   const RiwayatPengaduanScreen({super.key, required this.user});
@@ -57,7 +54,8 @@ extension _FilterRiwayatX on _FilterRiwayat {
 
 class _RiwayatPengaduanScreenState extends State<RiwayatPengaduanScreen> {
   static const Color _navy = Color(0xFF0D2C6E);
-  static const Color _accent = Color(0xFF2E86AB);
+  static const Color _accentLight = Color(0xFF0284C7);
+  static const Color _accentDark = Color(0xFF38BDF8);
 
   late Future<List<Pengaduan>> _future;
   _FilterRiwayat _filter = _FilterRiwayat.semua;
@@ -94,137 +92,123 @@ class _RiwayatPengaduanScreenState extends State<RiwayatPengaduanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.pageBackground(context),
-      body: Column(
-        children: [
-          _buildHeader(context),
-          Expanded(
-            child: FutureBuilder<List<Pengaduan>>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(40),
-                      child: Text(
-                        'Gagal memuat riwayat: ${snapshot.error}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            color: AppColors.textSecondary(context), fontSize: 13),
-                      ),
+    final isDark = AppColors.isDark(context);
+
+    return FeatureScaffold(
+      title: 'Riwayat Pengaduan',
+      subtitle: 'Pantau seluruh riwayat & alur pengaduan',
+      icon: Icons.history_rounded,
+      child: FutureBuilder<List<Pengaduan>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: GlassSurface(
+                    padding: const EdgeInsets.all(22),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEF4444)
+                                .withValues(alpha: isDark ? 0.20 : 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.error_outline_rounded,
+                            color: Color(0xFFEF4444),
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Gagal memuat riwayat: ${snapshot.error}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.textSecondary(context),
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        OutlinedButton.icon(
+                          onPressed: _refresh,
+                          icon: const Icon(Icons.refresh_rounded, size: 17),
+                          label: const Text('Coba Lagi'),
+                        ),
+                      ],
                     ),
-                  );
-                }
-
-                final semua = (snapshot.data ?? []).toList()
-                  ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
-                final terfilter = (semua.where(_filter.cocok).toList())
-                  ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
-
-                return RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: Column(
-                    children: [
-                      _buildFilterBar(semua),
-                      Expanded(
-                        child: terfilter.isEmpty
-                            ? ListView(
-                                children: [
-                                  const SizedBox(height: 80),
-                                  _buildEmptyState(),
-                                ],
-                              )
-                            : ListView.builder(
-                                padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                                itemCount: terfilter.length,
-                                itemBuilder: (_, i) => _buildCard(terfilter[i]),
-                              ),
-                      ),
-                    ],
                   ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.only(
-        bottomLeft: Radius.circular(28),
-        bottomRight: Radius.circular(28),
-      ),
-      child: Container(
-        width: double.infinity,
-        color: _navy,
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Positioned(
-              right: -40,
-              top: -30,
-              child: Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.06),
                 ),
               ),
-            ),
-            Padding(
-              padding: EdgeInsets.only(
-                top: MediaQuery.of(context).padding.top + 14,
-                left: 16,
-                right: 16,
-                bottom: 20,
+            );
+          }
+
+          final semua = (snapshot.data ?? []).toList()
+            ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
+          final terfilter = semua.where(_filter.cocok).toList();
+
+          return Column(
+            children: [
+              _buildFilterBar(semua),
+              Expanded(
+                child: RefreshIndicator(
+                  color: isDark ? _accentDark : _accentLight,
+                  onRefresh: _refresh,
+                  child: terfilter.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                          children: [
+                            Center(
+                              child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 760),
+                                child: const GlassSurface(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 32,
+                                  ),
+                                  child: EmptyState(
+                                    icon: Icons.inbox_rounded,
+                                    message: 'Belum ada riwayat pengaduan.',
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                          itemCount: terfilter.length,
+                          itemBuilder: (_, i) => Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 760),
+                              child: _buildCard(terfilter[i]),
+                            ),
+                          ),
+                        ),
+                ),
               ),
-              child: Row(
-                children: [
-                  InkWell(
-                    onTap: () => Navigator.maybePop(context),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.chevron_left_rounded,
-                        color: Colors.white,
-                        size: 22,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Riwayat Pengaduan',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget _buildFilterBar(List<Pengaduan> semua) {
+    final isDark = AppColors.isDark(context);
+
     int hitung(_FilterRiwayat f) => semua.where(f.cocok).length;
     IconData iconFor(_FilterRiwayat f) {
       switch (f) {
@@ -239,101 +223,150 @@ class _RiwayatPengaduanScreenState extends State<RiwayatPengaduanScreen> {
       }
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: _FilterRiwayat.values.map((f) {
-            final isSelected = _filter == f;
-            final count = hitung(f);
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: InkWell(
-                onTap: () => setState(() => _filter = f),
-                borderRadius: BorderRadius.circular(14),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: isSelected ? _navy : AppColors.card(context),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isSelected ? _navy : AppColors.divider(context),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      if (isSelected)
-                        BoxShadow(
-                          color: _navy.withValues(alpha: 0.28),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        )
-                      else
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        iconFor(f),
-                        size: 14,
-                        color: isSelected ? Colors.white : AppColors.textSecondary(context),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        f.label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                          color: isSelected ? Colors.white : AppColors.textPrimary(context),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? Colors.white.withValues(alpha: 0.22)
-                              : AppColors.surfaceMuted(context),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '$count',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: isSelected ? Colors.white : AppColors.textSecondary(context),
-                          ),
-                        ),
-                      ),
-                    ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Row(
+            children: [
+              for (int i = 0; i < _FilterRiwayat.values.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: _buildFilterButton(
+                    filter: _FilterRiwayat.values[i],
+                    icon: iconFor(_FilterRiwayat.values[i]),
+                    count: hitung(_FilterRiwayat.values[i]),
+                    isSelected: _filter == _FilterRiwayat.values[i],
+                    isDark: isDark,
                   ),
                 ),
-              ),
-            );
-          }).toList(),
+              ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildEmptyState() {
-    return Column(
+  Widget _buildFilterButton({
+    required _FilterRiwayat filter,
+    required IconData icon,
+    required int count,
+    required bool isSelected,
+    required bool isDark,
+  }) {
+    final Widget content = Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: _buildChipContent(
+          icon: icon,
+          label: filter.label,
+          count: count,
+          isSelected: isSelected,
+          isDark: isDark,
+        ),
+      ),
+    );
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => setState(() => _filter = filter),
+        borderRadius: BorderRadius.circular(14),
+        child: isSelected
+            ? AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: _navy,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.24),
+                    width: 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _navy.withValues(alpha: 0.24),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: content,
+              )
+            : GlassSurface(
+                borderRadius: 14,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: isDark
+                        ? Colors.black.withValues(alpha: 0.20)
+                        : _navy.withValues(alpha: 0.05),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+                child: content,
+              ),
+      ),
+    );
+  }
+
+  Widget _buildChipContent({
+    required IconData icon,
+    required String label,
+    required int count,
+    required bool isSelected,
+    required bool isDark,
+  }) {
+    final Color countBg = isSelected
+        ? Colors.white.withValues(alpha: 0.22)
+        : (isDark ? _accentDark : _accentLight).withValues(alpha: 0.12);
+    final Color countFg = isSelected
+        ? Colors.white
+        : (isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1));
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.inbox_rounded, size: 48, color: AppColors.divider(context)),
-        const SizedBox(height: 10),
+        Icon(
+          icon,
+          size: 14,
+          color: isSelected
+              ? Colors.white
+              : AppColors.textSecondary(context),
+        ),
+        const SizedBox(width: 7),
         Text(
-          'Belum ada riwayat pengaduan.',
+          label,
           style: TextStyle(
-              fontSize: 12.5, color: AppColors.textSecondary(context)),
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+            color: isSelected ? Colors.white : AppColors.textPrimary(context),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: countBg,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            '$count',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: countFg,
+            ),
+          ),
         ),
       ],
     );
@@ -362,104 +395,137 @@ class _RiwayatPengaduanScreenState extends State<RiwayatPengaduanScreen> {
   }
 
   Widget _buildCard(Pengaduan p) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () {
-        final id = p.supabaseId;
-        if (id == null) return;
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) =>
-                PengaduanDetailScreen(user: widget.user, pengaduanId: id),
-          ),
-        );
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: AppColors.card(context),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      p.nomorPengaduan,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: _accent,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: p.status.color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      p.status.label,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: p.status.color,
-                      ),
-                    ),
-                  ),
-                ],
+    final isDark = AppColors.isDark(context);
+    final Color accentFg = isDark ? _accentDark : _accentLight;
+    final Color subColor = AppColors.textSecondary(context);
+
+    return GlassSurface(
+      margin: const EdgeInsets.only(bottom: 12),
+      borderRadius: 18,
+      padding: EdgeInsets.zero,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          splashColor: accentFg.withValues(alpha: 0.08),
+          highlightColor: accentFg.withValues(alpha: 0.04),
+          onTap: () {
+            final id = p.supabaseId;
+            if (id == null) return;
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    PengaduanDetailScreen(user: widget.user, pengaduanId: id),
               ),
-              const SizedBox(height: 6),
-              Text(
-                p.judul,
-                style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary(context)),
-              ),
-              const SizedBox(height: 4),
-              if (_tampilkanInfoPelapor(p)) ...[
-                Text(
-                  'Pelapor: ${p.namaPegawai}',
-                  style: TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary(context)),
-                ),
-                const SizedBox(height: 2),
-              ],
-              const SizedBox(height: 2),
-              Text(
-                'Kategori: ${p.kategori} \u00b7 ${formatTanggalJam(p.tanggalPengaduan)}',
-                style: TextStyle(
-                    fontSize: 11.5, color: AppColors.textSecondary(context)),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(Icons.visibility_outlined,
-                      size: 15, color: AppColors.textSecondary(context)),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Ketuk untuk lihat detail & alur status',
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GlassTrailingRow(
+                  gap: 10,
+                  leading: Text(
+                    p.nomorPengaduan,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 11, color: AppColors.textSecondary(context)),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: accentFg,
+                    ),
+                  ),
+                  trailing: StatusBadge(
+                    label: p.status.label,
+                    color: p.status.color,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  p.judul,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.3,
+                    color: AppColors.textPrimary(context),
+                  ),
+                ),
+                if (_tampilkanInfoPelapor(p)) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Pelapor: ${p.namaPegawai}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: subColor,
+                    ),
                   ),
                 ],
-              ),
-            ],
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Icon(
+                        Icons.label_outline_rounded,
+                        size: 13.5,
+                        color: accentFg,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        'Kategori: ${p.kategori} · ${formatTanggalJam(p.tanggalPengaduan)}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: subColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Divider(height: 1, color: AppColors.divider(context)),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.visibility_outlined,
+                      size: 15,
+                      color: subColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Ketuk untuk lihat detail & alur status',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: subColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 17,
+                      color: subColor.withValues(alpha: 0.75),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

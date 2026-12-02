@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../models/user_role.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 
 /// Model ringan untuk satu baris riwayat golongan, dipetakan langsung
 /// dari database lokal via API Laravel.
@@ -80,11 +82,17 @@ class _GolonganScreenState extends State<GolonganScreen> {
           if (snapshot.hasError) {
             return Center(
               child: Padding(
-                padding: const EdgeInsets.all(40),
-                child: Text(
-                  'Gagal memuat riwayat golongan: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat riwayat golongan: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ),
             );
@@ -96,6 +104,7 @@ class _GolonganScreenState extends State<GolonganScreen> {
             return RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
+                padding: const EdgeInsets.all(20),
                 children: const [
                   EmptyState(message: 'Belum ada data golongan'),
                 ],
@@ -119,34 +128,35 @@ class _GolonganScreenState extends State<GolonganScreen> {
                       children: [
                         Row(
                           children: [
-                            Container(
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFCE6EF),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(Icons.military_tech_rounded,
-                                  color: Color(0xFFC2185B), size: 20),
+                            const GlassIconBox(
+                              icon: Icons.military_tech_rounded,
+                              color: Color(0xFFC2185B),
+                              size: 42,
+                              iconSize: 20,
+                              borderRadius: 12,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
                                 'Golongan ${item.golongan}',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: FeatureScaffold.navy,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary(context),
                                 ),
                               ),
                             ),
-                            if (isLatest)
+                            if (isLatest) ...[
+                              const SizedBox(width: 8),
                               const StatusBadge(
-                                  label: 'Saat Ini', color: Color(0xFF27AE60)),
+                                label: 'Saat Ini',
+                                color: Color(0xFF16A34A),
+                              ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 14),
-                        const Divider(height: 1),
+                        Divider(height: 1, color: AppColors.divider(context)),
                         const SizedBox(height: 10),
                         InfoRow(label: 'Pangkat', value: item.pangkat),
                         InfoRow(label: 'TMT', value: item.tmt),

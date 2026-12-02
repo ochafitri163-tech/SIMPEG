@@ -9,6 +9,7 @@ import '../../models/user_role.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 import 'payroll_screen.dart' show formatRupiah;
 
 // ============================================================================
@@ -793,13 +794,12 @@ class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
       padding: const EdgeInsets.only(left: 4, bottom: 12),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, size: 16, color: accentColor),
+          GlassIconBox(
+            icon: icon,
+            color: accentColor,
+            size: 34,
+            iconSize: 17,
+            borderRadius: 10,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -819,7 +819,7 @@ class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
                   subtitle,
                   style: TextStyle(
                     fontSize: 11,
-                    color: AppColors.textSecondary(context).withValues(alpha: 0.8),
+                    color: AppColors.textSecondary(context).withValues(alpha: 0.85),
                   ),
                 ),
               ],
@@ -833,113 +833,50 @@ class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
   Widget _buildSectionSubHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textSecondary(context),
-          letterSpacing: 0.6,
-        ),
-      ),
+      child: GlassSectionLabel(title),
     );
   }
 
   Widget _rincianRow(String label, String value, {bool isSubtotal = false}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3.5),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: isSubtotal ? FontWeight.w600 : FontWeight.normal,
-              color: isSubtotal
-                  ? AppColors.textPrimary(context)
-                  : AppColors.textSecondary(context),
-            ),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: GlassTrailingRow(
+        gap: 12,
+        leading: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: isSubtotal ? FontWeight.w700 : FontWeight.normal,
+            color: isSubtotal
+                ? AppColors.textPrimary(context)
+                : AppColors.textSecondary(context),
           ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: isSubtotal ? FontWeight.bold : FontWeight.w500,
-              color: isSubtotal ? navy : AppColors.textPrimary(context),
-            ),
+        ),
+        trailing: Text(
+          value,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: isSubtotal ? FontWeight.w800 : FontWeight.w600,
+            color: isSubtotal
+                ? (isDark ? const Color(0xFF93C5FD) : navy)
+                : AppColors.textPrimary(context),
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildInsentifHeroCard(InsentifItem item) {
     final total = item.slip?.jumlahDiterima ?? item.jumlah;
-    return InkWell(
+    return GlassHeroBanner(
+      label: 'Insentif Pekerjaan · ${item.periode}',
+      amountText: formatRupiah(total),
+      subtitle: '${item.judul} (Ketuk untuk unduh slip PDF)',
+      startColor: purpleStart,
+      endColor: purpleEnd,
+      showDownloadIcon: true,
       onTap: () => _downloadInsentifPdf(item),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [purpleStart, purpleEnd],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: purpleEnd.withValues(alpha: 0.35),
-              blurRadius: 16,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'Insentif Pekerjaan · ${item.periode}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                const Icon(
-                  Icons.file_download_outlined,
-                  size: 14,
-                  color: Colors.white70,
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              formatRupiah(total),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${item.judul}  (Ketuk untuk unduh slip PDF)',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.88),
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -983,50 +920,48 @@ class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 child: Row(
                   children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1E7FA),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        icons[i % icons.length],
-                        color: const Color(0xFF8E44AD),
-                        size: 20,
-                      ),
+                    GlassIconBox(
+                      icon: icons[i % icons.length],
+                      color: const Color(0xFF8E44AD),
+                      size: 42,
+                      iconSize: 20,
+                      borderRadius: 12,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            riwayat[i].judul,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.bold,
-                              color: navy,
+                      child: GlassTrailingRow(
+                        gap: 8,
+                        leading: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              riwayat[i].judul,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary(context),
+                              ),
                             ),
-                          ),
-                          Text(
-                            riwayat[i].periode,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary(context),
+                            const SizedBox(height: 2),
+                            Text(
+                              riwayat[i].periode,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary(context),
+                              ),
                             ),
+                          ],
+                        ),
+                        trailing: Text(
+                          formatRupiah(
+                            riwayat[i].slip?.jumlahDiterima ?? riwayat[i].jumlah,
                           ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      formatRupiah(
-                        riwayat[i].slip?.jumlahDiterima ?? riwayat[i].jumlah,
-                      ),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: navy,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary(context),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -1046,36 +981,12 @@ class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: ElevatedButton.icon(
-            onPressed: _isGeneratingPdf
-                ? null
-                : () => _downloadCombinedPdf(selectedPend, selectedIns),
-            icon: _isGeneratingPdf
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.description_outlined, size: 19),
-            label: Text(
+        GlassPrimaryButton(
+          label:
               _isGeneratingPdf ? 'Menyiapkan PDF Gabungan...' : 'Cek Detail',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: navy,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
+          icon: Icons.description_outlined,
+          isLoading: _isGeneratingPdf,
+          onPressed: () => _downloadCombinedPdf(selectedPend, selectedIns),
         ),
         const SizedBox(height: 8),
         Center(
@@ -1134,237 +1045,215 @@ class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
                   children: [
-                    // ========================================================
-                    // BAGIAN 1: RINCIAN TUNJANGAN PENDIDIKAN
-                    // ========================================================
-                    _buildSectionHeader(
-                      title: 'RINCIAN TUNJANGAN PENDIDIKAN',
-                      subtitle:
-                          'Ketuk kartu untuk mengunduh slip PDF resmi tunjangan',
-                      icon: Icons.school_rounded,
-                      accentColor: const Color(0xFF16A085),
-                    ),
-                    if (pendData.isEmpty)
-                      InfoCard(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          child: Center(
-                            child: Text(
-                              'Belum ada data Tunjangan Pendidikan',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary(context),
-                              ),
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // ========================================================
+                            // BAGIAN 1: RINCIAN TUNJANGAN PENDIDIKAN
+                            // ========================================================
+                            _buildSectionHeader(
+                              title: 'RINCIAN TUNJANGAN PENDIDIKAN',
+                              subtitle:
+                                  'Ketuk kartu untuk mengunduh slip PDF resmi tunjangan',
+                              icon: Icons.school_rounded,
+                              accentColor: const Color(0xFF16A085),
                             ),
-                          ),
-                        ),
-                      )
-                    else
-                      for (int i = 0; i < pendData.length; i++) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: InkWell(
-                            onTap: () {
-                              setState(() => _selectedPendidikanIndex = i);
-                              _downloadPendidikanPdf(pendData[i]);
-                            },
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(16),
-                                border: i == _selectedPendidikanIndex
-                                    ? Border.all(
-                                        color: const Color(0xFF16A085),
-                                        width: 1.5,
-                                      )
-                                    : null,
-                              ),
-                              child: InfoCard(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // Header Kartu
-                                    Row(
-                                      children: [
-                                        Container(
-                                          width: 42,
-                                          height: 42,
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFDFF3EE),
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                          ),
-                                          child: const Icon(
-                                            Icons.school_rounded,
-                                            color: Color(0xFF16A085),
-                                            size: 20,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                'Tunjangan Pendidikan Tahun ${pendData[i].tahun}',
-                                                style: const TextStyle(
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: navy,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                'Periode: ${pendData[i].bulanLabel} · Ketuk untuk unduh slip PDF',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: Colors.grey[600],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        StatusBadge.auto(pendData[i].status),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 14),
-                                    const Divider(height: 1),
-                                    const SizedBox(height: 12),
-
-                                    // RINCIAN KOMPONEN PENDAPATAN & POTONGAN
-                                    Text(
-                                      'RINCIAN KOMPONEN',
+                            if (pendData.isEmpty)
+                              InfoCard(
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 14),
+                                  child: Center(
+                                    child: Text(
+                                      'Belum ada data Tunjangan Pendidikan',
                                       style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
                                         color: AppColors.textSecondary(context),
-                                        letterSpacing: 0.5,
                                       ),
                                     ),
-                                    const SizedBox(height: 8),
-                                    _rincianRow('Gaji Pokok (GAPOK)',
-                                        formatRupiah(pendData[i].gapok)),
-                                    if (pendData[i].tunjanganIstri > 0)
-                                      _rincianRow('Tunjangan Istri',
-                                          formatRupiah(pendData[i].tunjanganIstri)),
-                                    if (pendData[i].tunjanganAnak > 0)
-                                      _rincianRow('Tunjangan Anak',
-                                          formatRupiah(pendData[i].tunjanganAnak)),
-                                    _rincianRow(
-                                      'Jumlah Pendapatan',
-                                      formatRupiah(pendData[i].totalPendapatan),
-                                      isSubtotal: true,
-                                    ),
-
-                                    const SizedBox(height: 4),
-                                    Divider(
-                                        height: 1,
-                                        color: AppColors.divider(context)),
-                                    const SizedBox(height: 4),
-
-                                    _rincianRow('Potongan Koperasi',
-                                        formatRupiah(pendData[i].potonganKoperasi)),
-                                    _rincianRow('Potongan Kas',
-                                        formatRupiah(pendData[i].potonganKas)),
-                                    if (pendData[i].totalPotongan > 0)
-                                      _rincianRow(
-                                        'Jumlah Potongan',
-                                        '- ${formatRupiah(pendData[i].totalPotongan)}',
-                                        isSubtotal: true,
-                                      ),
-
-                                    const SizedBox(height: 12),
-
-                                    // TOTAL DITERIMA HIGHLIGHT BOX
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 14, vertical: 12),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFE8F6F3),
-                                        borderRadius:
-                                            BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: const Color(0xFF16A085)
-                                              .withValues(alpha: 0.3),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
+                                  ),
+                                ),
+                              )
+                            else
+                              for (int i = 0; i < pendData.length; i++) ...[
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 14),
+                                  child: InkWell(
+                                    onTap: () {
+                                      setState(
+                                          () => _selectedPendidikanIndex = i);
+                                      _downloadPendidikanPdf(pendData[i]);
+                                    },
+                                    borderRadius: BorderRadius.circular(18),
+                                    child: GlassSurface(
+                                      padding: const EdgeInsets.all(16),
+                                      borderRadius: 18,
+                                      tintColor: i == _selectedPendidikanIndex
+                                          ? const Color(0xFF16A085)
+                                          : null,
+                                      borderColor: i == _selectedPendidikanIndex
+                                          ? const Color(0xFF16A085)
+                                              .withValues(alpha: 0.65)
+                                          : null,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
-                                          const Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
+                                          Row(
                                             children: [
-                                              Text(
-                                                'Total Diterima',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: Color(0xFF117A65),
+                                              const GlassIconBox(
+                                                icon: Icons.school_rounded,
+                                                color: Color(0xFF16A085),
+                                                size: 42,
+                                                iconSize: 20,
+                                                borderRadius: 12,
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      'Tunjangan Pendidikan Tahun ${pendData[i].tahun}',
+                                                      style: TextStyle(
+                                                        fontSize: 14,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        color:
+                                                            AppColors.textPrimary(
+                                                                context),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 2),
+                                                    Text(
+                                                      'Periode: ${pendData[i].bulanLabel} · Ketuk untuk unduh slip PDF',
+                                                      style: TextStyle(
+                                                        fontSize: 11,
+                                                        color: AppColors
+                                                            .textSecondary(
+                                                                context),
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
-                                              Text(
-                                                'Bersih non-potongan',
-                                                style: TextStyle(
-                                                  fontSize: 9.5,
-                                                  color: Color(0xFF16A085),
-                                                ),
-                                              ),
+                                              const SizedBox(width: 8),
+                                              StatusBadge.auto(
+                                                  pendData[i].status),
                                             ],
                                           ),
+                                          const SizedBox(height: 14),
+                                          Divider(
+                                            height: 1,
+                                            color: AppColors.divider(context),
+                                          ),
+                                          const SizedBox(height: 12),
                                           Text(
-                                            formatRupiah(
-                                                pendData[i].totalDiterima),
-                                            style: const TextStyle(
-                                              fontSize: 17,
-                                              fontWeight: FontWeight.bold,
-                                              color: Color(0xFF117A65),
+                                            'RINCIAN KOMPONEN',
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.textSecondary(
+                                                  context),
+                                              letterSpacing: 0.5,
                                             ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          _rincianRow(
+                                              'Gaji Pokok (GAPOK)',
+                                              formatRupiah(pendData[i].gapok)),
+                                          if (pendData[i].tunjanganIstri > 0)
+                                            _rincianRow(
+                                                'Tunjangan Istri',
+                                                formatRupiah(
+                                                    pendData[i].tunjanganIstri)),
+                                          if (pendData[i].tunjanganAnak > 0)
+                                            _rincianRow(
+                                                'Tunjangan Anak',
+                                                formatRupiah(
+                                                    pendData[i].tunjanganAnak)),
+                                          _rincianRow(
+                                            'Jumlah Pendapatan',
+                                            formatRupiah(
+                                                pendData[i].totalPendapatan),
+                                            isSubtotal: true,
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Divider(
+                                            height: 1,
+                                            color: AppColors.divider(context),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          _rincianRow(
+                                              'Potongan Koperasi',
+                                              formatRupiah(
+                                                  pendData[i].potonganKoperasi)),
+                                          _rincianRow(
+                                              'Potongan Kas',
+                                              formatRupiah(
+                                                  pendData[i].potonganKas)),
+                                          if (pendData[i].totalPotongan > 0)
+                                            _rincianRow(
+                                              'Jumlah Potongan',
+                                              '- ${formatRupiah(pendData[i].totalPotongan)}',
+                                              isSubtotal: true,
+                                            ),
+                                          const SizedBox(height: 12),
+                                          GlassHighlightRow(
+                                            label: 'Total Diterima',
+                                            subtitle: 'Bersih non-potongan',
+                                            value: formatRupiah(
+                                                pendData[i].totalDiterima),
+                                            accentColor:
+                                                const Color(0xFF16A085),
+                                            valueFontSize: 16.5,
+                                          ),
+                                          const SizedBox(height: 10),
+                                          InfoRow(
+                                            label: 'Tanggal Pencairan',
+                                            value: pendData[i].tanggalCair,
                                           ),
                                         ],
                                       ),
                                     ),
-
-                                    const SizedBox(height: 10),
-                                    InfoRow(
-                                      label: 'Tanggal Pencairan',
-                                      value: pendData[i].tanggalCair,
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
+                              ],
+
+                            const SizedBox(height: 22),
+
+                            // ========================================================
+                            // BAGIAN 2: RINCIAN INSENTIF PEKERJAAN
+                            // ========================================================
+                            _buildSectionHeader(
+                              title: 'RINCIAN INSENTIF PEKERJAAN',
+                              subtitle:
+                                  'Ketuk kartu hero/riwayat untuk unduh slip PDF resmi insentif pekerjaan',
+                              icon: Icons.stars_rounded,
+                              accentColor: const Color(0xFF8E44AD),
                             ),
-                          ),
+                            if (activeInsentif != null) ...[
+                              _buildInsentifHeroCard(activeInsentif),
+                              const SizedBox(height: 20),
+                            ],
+                            _buildSectionSubHeader('RIWAYAT INSENTIF'),
+                            _buildInsentifRiwayatCard(insData),
+
+                            const SizedBox(height: 30),
+
+                            // ========================================================
+                            // BAGIAN 3: TOMBOL CEK DETAIL (PDF GABUNGAN)
+                            // ========================================================
+                            _buildCekDetailButton(
+                                selectedPendidikan, activeInsentif),
+                          ],
                         ),
-                      ],
-
-                    const SizedBox(height: 22),
-
-                    // ========================================================
-                    // BAGIAN 2: RINCIAN INSENTIF PEKERJAAN
-                    // ========================================================
-                    _buildSectionHeader(
-                      title: 'RINCIAN INSENTIF PEKERJAAN',
-                      subtitle:
-                          'Ketuk kartu hero/riwayat untuk unduh slip PDF resmi insentif pekerjaan',
-                      icon: Icons.stars_rounded,
-                      accentColor: const Color(0xFF8E44AD),
+                      ),
                     ),
-                    if (activeInsentif != null) ...[
-                      _buildInsentifHeroCard(activeInsentif),
-                      const SizedBox(height: 20),
-                    ],
-                    _buildSectionSubHeader('RIWAYAT INSENTIF'),
-                    _buildInsentifRiwayatCard(insData),
-
-                    const SizedBox(height: 30),
-
-                    // ========================================================
-                    // BAGIAN 3: TOMBOL CEK DETAIL (PDF GABUNGAN)
-                    // ========================================================
-                    _buildCekDetailButton(selectedPendidikan, activeInsentif),
                   ],
                 );
               },

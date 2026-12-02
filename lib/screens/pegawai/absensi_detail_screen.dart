@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 
 /// ==========================================================================
 /// MODEL
@@ -229,11 +231,17 @@ class _AbsensiDetailScreenState extends State<AbsensiDetailScreen> {
           if (snapshot.hasError) {
             return Center(
               child: Padding(
-                padding: const EdgeInsets.all(40),
-                child: Text(
-                  'Gagal memuat data absensi: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat data absensi: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ),
             );
@@ -258,20 +266,12 @@ class _AbsensiDetailScreenState extends State<AbsensiDetailScreen> {
                       ? 'Kehadiranmu konsisten tepat waktu'
                       : 'Total $totalTelat3Bulan hari tercatat masuk setelah 09.01',
                 ),
-                const SizedBox(height: 24),
-                Text(
-                  'RINCIAN JAM KEDATANGAN PER PERIODE',
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 10.5 : 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF8B98A9),
-                    letterSpacing: 0.6,
-                  ),
-                ),
+                const SizedBox(height: 22),
+                const GlassSectionLabel('RINCIAN JAM KEDATANGAN PER PERIODE'),
                 const SizedBox(height: 12),
                 for (final periode in periods) ...[
                   _PeriodeCard(data: periode, isSmallScreen: isSmallScreen),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                 ],
               ],
             ),
@@ -295,39 +295,21 @@ class _StatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = positif ? const Color(0xFF27AE60) : const Color(0xFFE67E22);
+    final color = positif ? const Color(0xFF16A34A) : const Color(0xFFD97706);
     final isSmallScreen = MediaQuery.of(context).size.width < 400;
-    return Container(
-      padding: EdgeInsets.all(isSmallScreen ? 14.0 : 18.0),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [color, color.withValues(alpha: 0.85)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.3),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+    return GlassSurface(
+      tintColor: color,
+      borderRadius: 18,
+      blurSigma: 14,
+      padding: EdgeInsets.all(isSmallScreen ? 14.0 : 16.0),
       child: Row(
         children: [
-          Container(
-            width: isSmallScreen ? 34.0 : 40.0,
-            height: isSmallScreen ? 34.0 : 40.0,
-            decoration: const BoxDecoration(
-              color: Colors.white24,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              positif ? Icons.check_rounded : Icons.priority_high_rounded,
-              color: Colors.white,
-              size: isSmallScreen ? 18.0 : 22.0,
-            ),
+          GlassIconBox(
+            icon: positif ? Icons.check_rounded : Icons.priority_high_rounded,
+            color: color,
+            size: isSmallScreen ? 38.0 : 42.0,
+            iconSize: isSmallScreen ? 20.0 : 22.0,
+            borderRadius: 13,
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -337,17 +319,17 @@ class _StatusBanner extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: isSmallScreen ? 12.5 : 14.0,
+                    color: AppColors.textPrimary(context),
+                    fontWeight: FontWeight.w800,
+                    fontSize: isSmallScreen ? 13.0 : 14.0,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   subtitle,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    fontSize: isSmallScreen ? 11.0 : 12.0,
+                    color: AppColors.textSecondary(context),
+                    fontSize: isSmallScreen ? 11.5 : 12.0,
                   ),
                 ),
               ],
@@ -367,48 +349,37 @@ class _PeriodeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(isSmallScreen ? 12.0 : 16.0),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return GlassSurface(
+      padding: EdgeInsets.all(isSmallScreen ? 14.0 : 16.0),
+      borderRadius: 18,
+      blurSigma: 14,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             data.label,
             style: TextStyle(
-              fontSize: isSmallScreen ? 13.0 : 15.0,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF1B2733),
+              fontSize: isSmallScreen ? 13.5 : 15.0,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary(context),
             ),
           ),
           const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
-                child: _BucketTile(
+                child: GlassMetricTile(
                   label: '07.31 – 08.00',
-                  value: data.bucket0731_0800,
-                  color: const Color(0xFF27AE60),
-                  isSmallScreen: isSmallScreen,
+                  value: '${data.bucket0731_0800} hr',
+                  color: const Color(0xFF16A34A),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _BucketTile(
+                child: GlassMetricTile(
                   label: '08.01 – 08.30',
-                  value: data.bucket0801_0830,
-                  color: const Color(0xFF27AE60),
-                  isSmallScreen: isSmallScreen,
+                  value: '${data.bucket0801_0830} hr',
+                  color: const Color(0xFF16A34A),
                 ),
               ),
             ],
@@ -417,82 +388,29 @@ class _PeriodeCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _BucketTile(
+                child: GlassMetricTile(
                   label: '08.31 – 09.00',
-                  value: data.bucket0831_0900,
-                  color: const Color(0xFFE67E22),
-                  isSmallScreen: isSmallScreen,
+                  value: '${data.bucket0831_0900} hr',
+                  color: const Color(0xFFD97706),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _BucketTile(
+                child: GlassMetricTile(
                   label: '> 09.01',
-                  value: data.bucketAfter0901,
-                  color: const Color(0xFFE74C3C),
-                  isSmallScreen: isSmallScreen,
+                  value: '${data.bucketAfter0901} hr',
+                  color: const Color(0xFFDC2626),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          _BucketTile(
-            label: 'Pulang Sblm 16.00',
-            value: data.pulangSebelum1600,
-            color: const Color(0xFF27AE60),
-            fullWidth: true,
-            isSmallScreen: isSmallScreen,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BucketTile extends StatelessWidget {
-  final String label;
-  final int value;
-  final Color color;
-  final bool fullWidth;
-  final bool isSmallScreen;
-
-  const _BucketTile({
-    required this.label,
-    required this.value,
-    required this.color,
-    this.fullWidth = false,
-    this.isSmallScreen = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: fullWidth ? double.infinity : null,
-      padding: EdgeInsets.symmetric(
-        horizontal: isSmallScreen ? 10.0 : 12.0,
-        vertical: isSmallScreen ? 8.0 : 10.0,
-      ),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3F6F9),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: isSmallScreen ? 10.5 : 11.5,
-              color: Colors.grey[600],
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '$value hr',
-            style: TextStyle(
-              fontSize: isSmallScreen ? 12.5 : 14.0,
-              fontWeight: FontWeight.bold,
-              color: color,
+          SizedBox(
+            width: double.infinity,
+            child: GlassMetricTile(
+              label: 'Pulang Sblm 16.00',
+              value: '${data.pulangSebelum1600} hr',
+              color: const Color(0xFF0284C7),
             ),
           ),
         ],

@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -10,7 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/user_role.dart';
 import '../../services/api_service.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 import 'payroll_screen.dart' show formatRupiah;
 
 class _LemburRow {
@@ -315,39 +315,17 @@ class _LemburScreenState extends State<LemburScreen> {
   }
 
   Widget _buildCekDetailButton(_LemburRow item) {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: ElevatedButton.icon(
-        onPressed: _isGenerating ? null : () => _downloadLemburPdf(item),
-        icon: _isGenerating
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
-                  color: Colors.white,
-                ),
-              )
-            : const Icon(Icons.description_outlined, size: 19),
-        label: Text(
-          _isGenerating ? 'Menyiapkan PDF...' : 'Cek Detail',
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: FeatureScaffold.navy,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
+    return GlassPrimaryButton(
+      label: _isGenerating ? 'Menyiapkan PDF...' : 'Cek Detail',
+      icon: Icons.description_outlined,
+      isLoading: _isGenerating,
+      onPressed: () => _downloadLemburPdf(item),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return FeatureScaffold(
       title: 'Lembur',
       subtitle: 'Riwayat jam & uang lembur',
@@ -361,11 +339,17 @@ class _LemburScreenState extends State<LemburScreen> {
           if (snapshot.hasError) {
             return Center(
               child: Padding(
-                padding: const EdgeInsets.all(40),
-                child: Text(
-                  'Gagal memuat data lembur: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat data lembur: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ),
             );
@@ -377,8 +361,12 @@ class _LemburScreenState extends State<LemburScreen> {
             return RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
+                padding: const EdgeInsets.all(20),
                 children: const [
-                  EmptyState(message: 'Belum ada data lembur'),
+                  EmptyState(
+                    icon: Icons.access_time_rounded,
+                    message: 'Belum ada data lembur',
+                  ),
                 ],
               ),
             );
@@ -388,160 +376,214 @@ class _LemburScreenState extends State<LemburScreen> {
 
           return RefreshIndicator(
             onRefresh: _refresh,
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
-              itemCount: data.length + 1,
-              itemBuilder: (context, index) {
-                if (index == data.length) {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: _buildCekDetailButton(selectedItem),
-                  );
-                }
-
-                final item = data[index];
-                final isSelected = index == _selectedIndex;
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: InkWell(
-                    onTap: () {
-                      setState(() => _selectedIndex = index);
-                      _downloadLemburPdf(item);
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: isSelected
-                            ? Border.all(
-                                color: FeatureScaffold.accent, width: 1.5)
-                            : null,
-                      ),
-                      child: InfoCard(
-                        padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              alignment: Alignment.center,
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    FeatureScaffold.accent,
-                                    FeatureScaffold.navy,
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Text(
-                                '${index + 1}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.bulan,
-                                    style: const TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: FeatureScaffold.navy,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFE3F1F8),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          Icons.access_time_filled_rounded,
-                                          size: 12,
-                                          color: FeatureScaffold.accent,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (int index = 0; index < data.length; index++) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: InkWell(
+                              onTap: () {
+                                setState(() => _selectedIndex = index);
+                                _downloadLemburPdf(data[index]);
+                              },
+                              borderRadius: BorderRadius.circular(18),
+                              child: GlassSurface(
+                                padding:
+                                    const EdgeInsets.fromLTRB(14, 14, 16, 14),
+                                borderRadius: 18,
+                                tintColor: index == _selectedIndex
+                                    ? FeatureScaffold.accent
+                                    : null,
+                                borderColor: index == _selectedIndex
+                                    ? FeatureScaffold.accent
+                                        .withValues(alpha: 0.65)
+                                    : null,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          colors: [
+                                            FeatureScaffold.accent,
+                                            FeatureScaffold.navy,
+                                          ],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
                                         ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${item.jamLembur % 1 == 0 ? item.jamLembur.toInt() : item.jamLembur} jam',
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: FeatureScaffold.accent,
-                                          ),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.24),
                                         ),
-                                      ],
+                                      ),
+                                      child: Text(
+                                        '${index + 1}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                  if (item.keterangan != null &&
-                                      item.keterangan!.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      item.keterangan!,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey[600],
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: GlassTrailingRow(
+                                        gap: 10,
+                                        maxTrailingFraction: 0.42,
+                                        leading: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              data[index].bulan,
+                                              style: TextStyle(
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.textPrimary(
+                                                    context),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 6),
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 9,
+                                                        vertical: 3.5),
+                                                decoration: BoxDecoration(
+                                                  color: FeatureScaffold.accent
+                                                      .withValues(
+                                                          alpha: isDark
+                                                              ? 0.18
+                                                              : 0.10),
+                                                  borderRadius:
+                                                      BorderRadius.circular(20),
+                                                  border: Border.all(
+                                                    color: FeatureScaffold
+                                                        .accent
+                                                        .withValues(
+                                                            alpha: isDark
+                                                                ? 0.34
+                                                                : 0.24),
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      Icons
+                                                          .access_time_filled_rounded,
+                                                      size: 12,
+                                                      color: isDark
+                                                          ? const Color(
+                                                              0xFF38BDF8)
+                                                          : FeatureScaffold
+                                                              .accent,
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      '${data[index].jamLembur % 1 == 0 ? data[index].jamLembur.toInt() : data[index].jamLembur} jam',
+                                                      style: TextStyle(
+                                                        fontSize: 11.5,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: isDark
+                                                            ? const Color(
+                                                                0xFF38BDF8)
+                                                            : FeatureScaffold
+                                                                .accent,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                            if (data[index].keterangan !=
+                                                    null &&
+                                                data[index]
+                                                    .keterangan!
+                                                    .isNotEmpty) ...[
+                                              const SizedBox(height: 5),
+                                              Text(
+                                                data[index].keterangan!,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color:
+                                                      AppColors.textSecondary(
+                                                          context),
+                                                ),
+                                              ),
+                                            ],
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              'Ketuk untuk unduh slip PDF',
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                color: AppColors.textSecondary(
+                                                    context),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        trailing: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              'Uang Lembur',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.textSecondary(
+                                                    context),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              formatRupiah(
+                                                  data[index].uangLembur),
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w800,
+                                                color: isDark
+                                                    ? const Color(0xFF93C5FD)
+                                                    : FeatureScaffold.navy,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ],
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    'Ketuk untuk unduh slip PDF',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      color: Colors.grey[500],
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                const Text(
-                                  'Uang Lembur',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w500,
-                                    color: Color(0xFF95A5A6),
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  formatRupiah(item.uangLembur),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: FeatureScaffold.navy,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        _buildCekDetailButton(selectedItem),
+                      ],
                     ),
                   ),
-                );
-              },
+                ),
+              ],
             ),
           );
         },

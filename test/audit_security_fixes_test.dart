@@ -272,7 +272,7 @@ void main() {
     expect(find.text('Laporan Peninjauan Kembali'), findsNothing);
   });
 
-  testWidgets('PengaduanPegawaiScreen displays anonymous toggle switch', (tester) async {
+  testWidgets('PengaduanPegawaiScreen does not display anonymous toggle switch', (tester) async {
     const pelapor = AppUser(
       nik: '1711001',
       name: 'Pelapor Uji',
@@ -286,23 +286,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final switchFinder = find.byType(SwitchListTile);
-    await tester.scrollUntilVisible(
-      switchFinder,
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Kirim Sebagai Pelapor Anonim'), findsOneWidget);
-    expect(switchFinder, findsOneWidget);
-
-    final initialSwitch = tester.widget<SwitchListTile>(switchFinder);
-    expect(initialSwitch.value, isFalse);
-
-    await tester.tap(switchFinder);
-    await tester.pump();
-
-    final updatedSwitch = tester.widget<SwitchListTile>(switchFinder);
-    expect(updatedSwitch.value, isTrue);
+    expect(find.text('Kirim Sebagai Pelapor Anonim'), findsNothing);
+    expect(find.byType(SwitchListTile), findsNothing);
   });
 
   test('ApiService.login provides Android debug guidance when local hosts fail', () async {

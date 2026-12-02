@@ -1,6 +1,8 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import '../services/theme_controller.dart';
-import '../theme/app_colors.dart';
+import 'glass_ui.dart';
 
 class FeatureScaffold extends StatelessWidget {
   final String title;
@@ -11,8 +13,6 @@ class FeatureScaffold extends StatelessWidget {
 
   static const Color navy = Color(0xFF0D2C6E);
   static const Color accent = Color(0xFF2E86AB);
-
-  static const Color _darkBackground = Color(0xFF090D16);
 
   const FeatureScaffold({
     super.key,
@@ -32,124 +32,124 @@ class FeatureScaffold extends StatelessWidget {
         final isDark = Theme.of(context).brightness == Brightness.dark;
 
         return Scaffold(
-          backgroundColor: isDark
-              ? (isV2 ? const Color(0xFF090D16) : _darkBackground)
-              : (isV2 ? const Color(0xFFF1F5F9) : const Color(0xFFF3F6F9)),
-          body: Column(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(isV2 ? 32 : 28),
-                  bottomRight: Radius.circular(isV2 ? 32 : 28),
-                ),
-                child: Container(
+          backgroundColor:
+              isDark ? const Color(0xFF0A101B) : const Color(0xFFF3F8FD),
+          body: GlassAtmosphere(
+            child: Column(
+              children: [
+                Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: navy,
-                    boxShadow: isV2 ? AppColors.cardShadow(context) : [],
-                  ),
-                  child: Stack(
-                    clipBehavior: Clip.hardEdge,
-                    children: [
-                      Positioned(
-                        right: -40,
-                        top: -30,
-                        child: Container(
-                          width: 140,
-                          height: 140,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.06),
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.only(
-                          top: MediaQuery.of(context).padding.top + (isV2 ? 16 : 14),
-                          left: 20,
-                          right: 20,
-                          bottom: isV2 ? 26 : 22,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                InkWell(
-                                  onTap: () => Navigator.pop(context),
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: isV2
-                                        ? BoxDecoration(
-                                            color: Colors.white.withValues(alpha: 0.12),
-                                            borderRadius: BorderRadius.circular(14),
-                                            border: Border.all(
-                                              color: Colors.white.withValues(alpha: 0.2),
-                                            ),
-                                          )
-                                        : null,
-                                    child: const Icon(
-                                      Icons.arrow_back_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Container(
-                                  width: isV2 ? 42 : 38,
-                                  height: isV2 ? 42 : 38,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.16),
-                                    borderRadius: BorderRadius.circular(isV2 ? 14 : 12),
-                                  ),
-                                  child: Icon(icon, color: Colors.white, size: isV2 ? 22 : 20),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        title,
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: isV2 ? 18 : 17,
-                                          fontWeight: FontWeight.bold,
-                                          letterSpacing: isV2 ? 0.3 : 0,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        subtitle,
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(alpha: 0.85),
-                                          fontSize: 11.5,
-                                          fontWeight: isV2 ? FontWeight.w400 : FontWeight.normal,
-                                        ),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (trailing != null) trailing!,
-                              ],
-                            ),
-                          ],
-                        ),
+                    borderRadius: BorderRadius.only(
+                      bottomLeft: Radius.circular(isV2 ? 30 : 26),
+                      bottomRight: Radius.circular(isV2 ? 30 : 26),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: navy.withValues(alpha: isDark ? 0.45 : 0.22),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
                       ),
                     ],
                   ),
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top:
+                          MediaQuery.of(context).padding.top + (isV2 ? 14 : 12),
+                      left: 18,
+                      right: 18,
+                      bottom: isV2 ? 22 : 18,
+                    ),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(13),
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                            child: Material(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              child: InkWell(
+                                onTap: () => Navigator.pop(context),
+                                borderRadius: BorderRadius.circular(13),
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.24),
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.arrow_back_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Container(
+                          width: isV2 ? 42 : 38,
+                          height: isV2 ? 42 : 38,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.24),
+                            ),
+                          ),
+                          child: Icon(
+                            icon,
+                            color: Colors.white,
+                            size: isV2 ? 21 : 19,
+                          ),
+                        ),
+                        const SizedBox(width: 13),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: isV2 ? 18 : 17,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: isV2 ? 0.2 : 0,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitle,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.84),
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (trailing != null) ...[
+                          const SizedBox(width: 8),
+                          trailing!,
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: child,
-              ),
-            ],
+                Expanded(child: child),
+              ],
+            ),
           ),
         );
       },
@@ -157,10 +157,8 @@ class FeatureScaffold extends StatelessWidget {
   }
 }
 
-/// Badge status kecil berwarna (mis. "Sudah Dibayar", "Diproses").
-/// Warna badge sendiri tetap sama di kedua mode (sudah cukup kontras
-/// karena selalu memakai opacity di atas latar kartu), tidak perlu
-/// disesuaikan.
+/// Badge status kecil berwarna bergaya frosted glass (mis. "Sudah Dibayar",
+/// "Diproses").
 class StatusBadge extends StatelessWidget {
   final String label;
   final Color color;
@@ -173,36 +171,41 @@ class StatusBadge extends StatelessWidget {
     if (lower.contains('selesai') ||
         lower.contains('dibayar') ||
         lower.contains('cair')) {
-      color = const Color(0xFF27AE60);
+      color = const Color(0xFF16A34A);
     } else if (lower.contains('proses')) {
-      color = const Color(0xFFE67E22);
+      color = const Color(0xFFD97706);
     } else if (lower.contains('baru')) {
-      color = const Color(0xFF2E86AB);
+      color = const Color(0xFF0284C7);
     } else if (lower.contains('berat')) {
-      color = const Color(0xFFE74C3C);
+      color = const Color(0xFFDC2626);
     } else if (lower.contains('sedang')) {
-      color = const Color(0xFFE67E22);
+      color = const Color(0xFFD97706);
     } else if (lower.contains('ringan')) {
-      color = const Color(0xFFF39C12);
+      color = const Color(0xFFEAB308);
     } else {
-      color = const Color(0xFF7F8C8D);
+      color = const Color(0xFF64748B);
     }
     return StatusBadge(label: label, color: color);
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: isDark ? 0.22 : 0.12),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: color.withValues(alpha: isDark ? 0.40 : 0.26),
+          width: 1,
+        ),
       ),
       child: Text(
         label,
         style: TextStyle(
           fontSize: 11,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
           color: color,
         ),
       ),
@@ -210,10 +213,7 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-/// Kartu dasar dengan shadow lembut, dipakai berulang di semua
-/// halaman fitur. Warna permukaan mengikuti tema: putih di mode
-/// terang, `0xFF1B2230` di mode gelap (selaras dengan cardColor di
-/// darkTheme pada main.dart).
+/// Kartu frosted glass dasar dipakai berulang di halaman fitur.
 class InfoCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -226,23 +226,11 @@ class InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
+    return GlassSurface(
       width: double.infinity,
       padding: padding,
-      decoration: BoxDecoration(
-        color: isDark ? theme.cardColor : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      borderRadius: 18,
+      blurSigma: 14,
       child: child,
     );
   }
@@ -276,10 +264,13 @@ class InfoRow extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: 12.5,
-                color: isDark ? const Color(0xFF9AA6B2) : const Color(0xFF7F8C8D),
+                color: isDark
+                    ? const Color(0xFF94A3B8)
+                    : const Color(0xFF546881),
               ),
             ),
           ),
+          const SizedBox(width: 8),
           Expanded(
             flex: 5,
             child: Text(
@@ -287,8 +278,10 @@ class InfoRow extends StatelessWidget {
               textAlign: TextAlign.right,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: bold ? FontWeight.bold : FontWeight.w500,
-                color: isDark ? Colors.white : const Color(0xFF1B2733),
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                color: isDark
+                    ? const Color(0xFFF1F5F9)
+                    : const Color(0xFF0F172A),
               ),
             ),
           ),
@@ -314,19 +307,36 @@ class EmptyState extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 60),
-      child: Column(
-        children: [
-          Icon(icon, size: 40, color: isDark ? Colors.grey[700] : Colors.grey[300]),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark ? Colors.grey[500] : Colors.grey[500],
+      padding: const EdgeInsets.symmetric(vertical: 28),
+      child: GlassSurface(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
+        borderRadius: 20,
+        blurSigma: 14,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GlassIconBox(
+              icon: icon,
+              color: const Color(0xFF2E86AB),
+              size: 54,
+              iconSize: 26,
+              borderRadius: 16,
             ),
-          ),
-        ],
+            const SizedBox(height: 14),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: isDark
+                    ? const Color(0xFF94A3B8)
+                    : const Color(0xFF546881),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

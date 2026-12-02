@@ -10,6 +10,8 @@ import '../../models/pegawai_data.dart';
 import '../../models/user_role.dart';
 import 'payroll_screen.dart' show formatRupiah;
 import '../../theme/app_colors.dart';
+import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 
 /// Ambil semua data THR milik pegawai yang sedang login dari Laravel API lokal,
 /// diurutkan dari tahun terbaru ke terlama, lalu dipetakan ke model
@@ -100,9 +102,8 @@ class ThrScreen extends StatefulWidget {
 
 class _ThrScreenState extends State<ThrScreen> {
   static const Color navy = Color(0xFF0D2C6E);
-  static const Color orangeStart = Color(0xFFF5A623);
-  static const Color orangeEnd = Color(0xFFE8890B);
-  static const Color totalBg = Color(0xFFDCEBFB);
+  static const Color orangeStart = Color(0xFFF59E0B);
+  static const Color orangeEnd = Color(0xFFD97706);
 
   bool _isGenerating = false;
   late Future<List<ThrItem>> _thrFuture;
@@ -120,211 +121,103 @@ class _ThrScreenState extends State<ThrScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF10151C) : const Color(0xFFF3F6F9),
-      body: Column(
-        children: [
-          _buildHeader(context),
-          Expanded(
-            child: FutureBuilder<List<ThrItem>>(
-              future: _thrFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(40),
-                      child: Text(
-                        'Gagal memuat data THR: ${snapshot.error}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.textSecondary(context), fontSize: 13),
-                      ),
+    return FeatureScaffold(
+      title: 'THR',
+      subtitle: 'Tunjangan Hari Raya & rincian slip',
+      icon: Icons.card_travel_rounded,
+      child: FutureBuilder<List<ThrItem>>(
+        future: _thrFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat data THR: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
                     ),
-                  );
-                }
-
-                final thrList = snapshot.data ?? [];
-                final ThrItem? terakhir =
-                    thrList.isNotEmpty ? thrList.first : null;
-                final riwayat =
-                    thrList.length > 1 ? thrList.sublist(1) : <ThrItem>[];
-
-                if (terakhir == null) {
-                  return RefreshIndicator(
-                    onRefresh: _refresh,
-                    child: ListView(
-                      children: [
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(40),
-                            child: Text(
-                              'Belum ada data THR',
-                              style: TextStyle(color: AppColors.textSecondary(context), fontSize: 13),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-                    children: [
-                      _buildHeroCard(terakhir),
-                      const SizedBox(height: 22),
-                      _buildSectionLabel('RINCIAN PERHITUNGAN'),
-                      const SizedBox(height: 10),
-                      _buildRincianCard(terakhir),
-                      const SizedBox(height: 22),
-                      _buildSectionLabel('RIWAYAT PER TAHUN'),
-                      const SizedBox(height: 10),
-                      _buildRiwayatCard(riwayat),
-                      const SizedBox(height: 24),
-                      _buildCekDetailButton(terakhir),
-                    ],
                   ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.only(
-        bottomLeft: Radius.circular(28),
-        bottomRight: Radius.circular(28),
-      ),
-      child: Container(
-        width: double.infinity,
-        color: navy,
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Positioned(
-              right: -40,
-              top: -30,
-              child: Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withOpacity(0.06),
                 ),
               ),
-            ),
-            Padding(
-              padding: EdgeInsets.only(
-                top: MediaQuery.of(context).padding.top + 14,
-                left: 16,
-                right: 16,
-                bottom: 20,
-              ),
-              child: Row(
-                children: [
-                  InkWell(
-                    onTap: () => Navigator.pop(context),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.14),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.chevron_left_rounded,
-                          color: Colors.white, size: 22),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'THR',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                    ),
+            );
+          }
+
+          final thrList = snapshot.data ?? [];
+          final ThrItem? terakhir = thrList.isNotEmpty ? thrList.first : null;
+          final riwayat =
+              thrList.length > 1 ? thrList.sublist(1) : <ThrItem>[];
+
+          if (terakhir == null) {
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: const [
+                  EmptyState(
+                    icon: Icons.card_travel_outlined,
+                    message: 'Belum ada data THR',
                   ),
                 ],
               ),
+            );
+          }
+
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeroCard(terakhir),
+                        const SizedBox(height: 22),
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: GlassSectionLabel('RINCIAN PERHITUNGAN'),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildRincianCard(terakhir),
+                        const SizedBox(height: 22),
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: GlassSectionLabel('RIWAYAT PER TAHUN'),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildRiwayatCard(riwayat),
+                        const SizedBox(height: 24),
+                        _buildCekDetailButton(terakhir),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
   Widget _buildHeroCard(ThrItem item) {
     final total = item.slip?.jumlahDiterima ?? item.jumlah;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [orangeStart, orangeEnd],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: orangeEnd.withOpacity(0.35),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          const Text(
-            'THR terakhir cair',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            formatRupiah(total),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Dicairkan ${item.tanggalCair}',
-            style:
-                TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 12),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionLabel(String label) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textSecondary(context),
-          letterSpacing: 0.6,
-        ),
-      ),
+    return GlassHeroBanner(
+      label: 'THR terakhir cair',
+      amountText: formatRupiah(total),
+      subtitle: 'Dicairkan ${item.tanggalCair}',
+      startColor: orangeStart,
+      endColor: orangeEnd,
     );
   }
 
@@ -332,14 +225,19 @@ class _ThrScreenState extends State<ThrScreen> {
     final slip = item.slip;
 
     if (slip == null) {
-      return _WhiteCard(
+      return InfoCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Column(
           children: [
             _plainRow('Gaji pokok', formatRupiah(item.gajiPokok)),
             Divider(height: 1, color: AppColors.divider(context)),
             _plainRow('Tunjangan tetap', formatRupiah(item.tunjanganTetap)),
-            const SizedBox(height: 12),
-            _highlightRow('Total THR', formatRupiah(item.jumlah)),
+            const SizedBox(height: 10),
+            GlassHighlightRow(
+              label: 'Total THR',
+              value: formatRupiah(item.jumlah),
+              accentColor: const Color(0xFF0284C7),
+            ),
           ],
         ),
       );
@@ -348,7 +246,8 @@ class _ThrScreenState extends State<ThrScreen> {
     final pendapatanLines = slip.pendapatanLines;
     final potonganLines = slip.potonganLines;
 
-    return _WhiteCard(
+    return InfoCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Column(
         children: [
           for (int i = 0; i < pendapatanLines.length; i++) ...[
@@ -373,94 +272,83 @@ class _ThrScreenState extends State<ThrScreen> {
                 bold: true),
           ],
           const SizedBox(height: 8),
-          _highlightRow('Total THR', formatRupiah(slip.jumlahDiterima)),
-        ],
-      ),
-    );
-  }
-
-  Widget _highlightRow(String label, String value) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: totalBg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 13.5, fontWeight: FontWeight.bold, color: navy)),
-          Text(value,
-              style: const TextStyle(
-                  fontSize: 13.5, fontWeight: FontWeight.bold, color: navy)),
+          GlassHighlightRow(
+            label: 'Total THR',
+            value: formatRupiah(slip.jumlahDiterima),
+            accentColor: const Color(0xFF0284C7),
+          ),
         ],
       ),
     );
   }
 
   Widget _plainRow(String label, String value, {bool bold = false}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13.5,
-                color: AppColors.textPrimary(context),
-                fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: GlassTrailingRow(
+        gap: 12,
+        leading: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13.5,
+            color: AppColors.textPrimary(context),
+            fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
           ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: bold ? navy : AppColors.textPrimary(context),
-            ),
+        ),
+        trailing: Text(
+          value,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: bold
+                ? (isDark ? const Color(0xFF93C5FD) : navy)
+                : AppColors.textPrimary(context),
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildRiwayatCard(List<ThrItem> riwayat) {
     if (riwayat.isEmpty) {
-      return _WhiteCard(
+      return InfoCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         child: Text(
           'Belum ada riwayat THR tahun sebelumnya',
-          style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary(context)),
+          style: TextStyle(
+            fontSize: 12.5,
+            color: AppColors.textSecondary(context),
+          ),
         ),
       );
     }
-    return _WhiteCard(
+    return InfoCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Column(
         children: [
           for (int i = 0; i < riwayat.length; i++) ...[
             if (i > 0) Divider(height: 1, color: AppColors.divider(context)),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('THR ${riwayat[i].tahun}',
-                      style: TextStyle(
-                          fontSize: 13.5, color: AppColors.textPrimary(context))),
-                  Text(
-                    formatRupiah(riwayat[i].jumlah),
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary(context),
-                    ),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: GlassTrailingRow(
+                gap: 12,
+                leading: Text(
+                  'THR ${riwayat[i].tahun}',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary(context),
                   ),
-                ],
+                ),
+                trailing: Text(
+                  formatRupiah(riwayat[i].jumlah),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary(context),
+                  ),
+                ),
               ),
             ),
           ],
@@ -470,28 +358,11 @@ class _ThrScreenState extends State<ThrScreen> {
   }
 
   Widget _buildCekDetailButton(ThrItem item) {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: ElevatedButton(
-        onPressed: _isGenerating ? null : () => _downloadThrPdf(item),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: navy,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-        child: _isGenerating
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2.4, color: Colors.white),
-              )
-            : const Text('Cek Detail',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-      ),
+    return GlassPrimaryButton(
+      label: _isGenerating ? 'Menyiapkan PDF...' : 'Cek Detail',
+      icon: Icons.description_outlined,
+      isLoading: _isGenerating,
+      onPressed: () => _downloadThrPdf(item),
     );
   }
 
@@ -759,32 +630,6 @@ class _ThrScreenState extends State<ThrScreen> {
           ],
         ),
       ],
-    );
-  }
-}
-
-class _WhiteCard extends StatelessWidget {
-  final Widget child;
-
-  const _WhiteCard({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: child,
     );
   }
 }

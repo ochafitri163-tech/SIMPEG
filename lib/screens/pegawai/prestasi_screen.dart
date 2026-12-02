@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../models/user_role.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 import 'payroll_screen.dart' show formatRupiah;
 
 /// Model data untuk satu item riwayat prestasi pegawai
@@ -129,8 +131,6 @@ class _PrestasiScreenState extends State<PrestasiScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return FeatureScaffold(
       title: 'Prestasi Pegawai',
       subtitle: widget.user != null
@@ -146,11 +146,17 @@ class _PrestasiScreenState extends State<PrestasiScreen> {
           if (snapshot.hasError) {
             return Center(
               child: Padding(
-                padding: const EdgeInsets.all(40),
-                child: Text(
-                  'Gagal memuat prestasi: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat prestasi: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ),
             );
@@ -162,6 +168,7 @@ class _PrestasiScreenState extends State<PrestasiScreen> {
             return RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
+                padding: const EdgeInsets.all(20),
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: const [
                   EmptyState(
@@ -190,23 +197,12 @@ class _PrestasiScreenState extends State<PrestasiScreen> {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? const Color(0xFF78350F).withValues(alpha: 0.35)
-                                    : const Color(0xFFFEF3C7),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: const Color(0xFFF59E0B).withValues(alpha: 0.30),
-                                ),
-                              ),
-                              child: const Icon(
-                                Icons.emoji_events_rounded,
-                                color: Color(0xFFD97706),
-                                size: 22,
-                              ),
+                            const GlassIconBox(
+                              icon: Icons.emoji_events_rounded,
+                              color: Color(0xFFD97706),
+                              size: 44,
+                              iconSize: 22,
+                              borderRadius: 12,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -215,10 +211,10 @@ class _PrestasiScreenState extends State<PrestasiScreen> {
                                 children: [
                                   Text(
                                     item.judul,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                      color: FeatureScaffold.navy,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textPrimary(context),
                                     ),
                                   ),
                                   const SizedBox(height: 3),
@@ -226,13 +222,14 @@ class _PrestasiScreenState extends State<PrestasiScreen> {
                                     item.tanggal,
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.grey[600],
+                                      color: AppColors.textSecondary(context),
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
+                            const SizedBox(width: 8),
                             StatusBadge(
                               label: item.tingkat,
                               color: const Color(0xFFD97706),
@@ -240,7 +237,7 @@ class _PrestasiScreenState extends State<PrestasiScreen> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        const Divider(height: 1),
+                        Divider(height: 1, color: AppColors.divider(context)),
                         const SizedBox(height: 10),
                         InfoRow(label: 'Keterangan', value: item.keterangan),
                         if (item.jamLembur != null && item.jamLembur! > 0)

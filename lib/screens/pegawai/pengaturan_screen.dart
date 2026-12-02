@@ -3,7 +3,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/android_notification_compat_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/theme_controller.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 import 'kebijakan_privasi_screen.dart';
 import 'tentang_aplikasi_screen.dart';
 
@@ -123,142 +125,196 @@ class _PengaturanScreenState extends State<PengaturanScreen>
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                const _SectionLabel('NOTIFIKASI'),
-                const SizedBox(height: 10),
-                InfoCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      _SwitchRow(
-                        icon: Icons.fact_check_rounded,
-                        title: 'Pengingat Absensi',
-                        subtitle: 'Notifikasi jam masuk & pulang',
-                        value: _notifAbsensi,
-                        isBusy: _isSavingAbsensi,
-                        onChanged: _onToggleAbsensi,
-                      ),
-                      _ThemedDivider(),
-                      _SwitchRow(
-                        icon: Icons.campaign_rounded,
-                        title: 'Pengumuman Kantor',
-                        subtitle: 'Info & pengumuman dari PDAM',
-                        value: _notifPengumuman,
-                        isBusy: _isSavingPengumuman,
-                        onChanged: _onTogglePengumuman,
-                        isLast: true,
-                      ),
-                    ],
-                  ),
-                ),
-                if (_androidDiag != null) ...[
-                  const SizedBox(height: 22),
-                  const _SectionLabel('KEANDALAN PUSH NOTIFICATION ANDROID'),
-                  const SizedBox(height: 10),
-                  InfoCard(
-                    padding: EdgeInsets.zero,
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _NavRow(
-                          icon: _androidDiag!.notificationsEnabled
-                              ? Icons.notifications_active_rounded
-                              : Icons.notifications_off_rounded,
-                          title: 'Izin Notifikasi Perangkat',
-                          subtitle: _androidDiag!.notificationsEnabled
-                              ? 'Aktif (Pop-up & status bar diizinkan)'
-                              : 'Terblokir — ketuk untuk mengaktifkan di Pengaturan HP',
-                          onTap: () async {
-                            await AndroidNotificationCompatService
-                                .openNotificationSettings();
-                          },
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: GlassSectionLabel('NOTIFIKASI'),
                         ),
-                        _ThemedDivider(),
-                        _NavRow(
-                          icon: _androidDiag!.ignoringBatteryOptimizations
-                              ? Icons.battery_charging_full_rounded
-                              : Icons.battery_saver_rounded,
-                          title: 'Optimasi Baterai Latar Belakang',
-                          subtitle: _androidDiag!.ignoringBatteryOptimizations
-                              ? 'Bebas pembatasan baterai (Push cepat masuk)'
-                              : 'Dibatasi penghemat baterai — ketuk untuk kecualikan SIMPEG',
-                          onTap: () async {
-                            await AndroidNotificationCompatService
-                                .openBatteryOptimizationSettings();
-                          },
-                          isLast: !_androidDiag!.hasStrictOemPolicy,
+                        const SizedBox(height: 10),
+                        InfoCard(
+                          padding: EdgeInsets.zero,
+                          child: Column(
+                            children: [
+                              _SwitchRow(
+                                icon: Icons.fact_check_rounded,
+                                title: 'Pengingat Absensi',
+                                subtitle: 'Notifikasi jam masuk & pulang',
+                                value: _notifAbsensi,
+                                isBusy: _isSavingAbsensi,
+                                onChanged: _onToggleAbsensi,
+                              ),
+                              Divider(
+                                height: 1,
+                                indent: 66,
+                                endIndent: 16,
+                                color: AppColors.divider(context),
+                              ),
+                              _SwitchRow(
+                                icon: Icons.campaign_rounded,
+                                title: 'Pengumuman Kantor',
+                                subtitle: 'Info & pengumuman dari PDAM',
+                                value: _notifPengumuman,
+                                isBusy: _isSavingPengumuman,
+                                onChanged: _onTogglePengumuman,
+                              ),
+                            ],
+                          ),
                         ),
-                        if (_androidDiag!.hasStrictOemPolicy) ...[
-                          _ThemedDivider(),
-                          _NavRow(
-                            icon: Icons.security_rounded,
-                            title:
-                                'Autostart & Keamanan (${_androidDiag!.manufacturer.toUpperCase()})',
-                            subtitle: _androidDiag!.oemGuidance,
-                            onTap: () async {
-                              await AndroidNotificationCompatService
-                                  .openOemAutostartSettings();
-                            },
-                            isLast: true,
+                        if (_androidDiag != null) ...[
+                          const SizedBox(height: 22),
+                          const Padding(
+                            padding: EdgeInsets.only(left: 4),
+                            child: GlassSectionLabel(
+                                'KEANDALAN PUSH NOTIFICATION ANDROID'),
+                          ),
+                          const SizedBox(height: 10),
+                          InfoCard(
+                            padding: EdgeInsets.zero,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(18),
+                              child: Column(
+                                children: [
+                                  _NavRow(
+                                    icon: _androidDiag!.notificationsEnabled
+                                        ? Icons.notifications_active_rounded
+                                        : Icons.notifications_off_rounded,
+                                    title: 'Izin Notifikasi Perangkat',
+                                    subtitle: _androidDiag!.notificationsEnabled
+                                        ? 'Aktif (Pop-up & status bar diizinkan)'
+                                        : 'Terblokir — ketuk untuk mengaktifkan di Pengaturan HP',
+                                    onTap: () async {
+                                      await AndroidNotificationCompatService
+                                          .openNotificationSettings();
+                                    },
+                                  ),
+                                  Divider(
+                                    height: 1,
+                                    indent: 66,
+                                    endIndent: 16,
+                                    color: AppColors.divider(context),
+                                  ),
+                                  _NavRow(
+                                    icon: _androidDiag!
+                                            .ignoringBatteryOptimizations
+                                        ? Icons.battery_charging_full_rounded
+                                        : Icons.battery_saver_rounded,
+                                    title: 'Optimasi Baterai Latar Belakang',
+                                    subtitle: _androidDiag!
+                                            .ignoringBatteryOptimizations
+                                        ? 'Bebas pembatasan baterai (Push cepat masuk)'
+                                        : 'Dibatasi penghemat baterai — ketuk untuk kecualikan SIMPEG',
+                                    onTap: () async {
+                                      await AndroidNotificationCompatService
+                                          .openBatteryOptimizationSettings();
+                                    },
+                                  ),
+                                  if (_androidDiag!.hasStrictOemPolicy) ...[
+                                    Divider(
+                                      height: 1,
+                                      indent: 66,
+                                      endIndent: 16,
+                                      color: AppColors.divider(context),
+                                    ),
+                                    _NavRow(
+                                      icon: Icons.security_rounded,
+                                      title:
+                                          'Autostart & Keamanan (${_androidDiag!.manufacturer.toUpperCase()})',
+                                      subtitle: _androidDiag!.oemGuidance,
+                                      onTap: () async {
+                                        await AndroidNotificationCompatService
+                                            .openOemAutostartSettings();
+                                      },
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ),
                         ],
+                        const SizedBox(height: 22),
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: GlassSectionLabel('TAMPILAN'),
+                        ),
+                        const SizedBox(height: 10),
+                        ValueListenableBuilder<ThemeMode>(
+                          valueListenable: ThemeController.instance.themeMode,
+                          builder: (context, mode, _) {
+                            return InfoCard(
+                              padding: EdgeInsets.zero,
+                              child: _SwitchRow(
+                                icon: Icons.dark_mode_rounded,
+                                title: 'Mode Gelap',
+                                subtitle:
+                                    mode == ThemeMode.dark ? 'Aktif' : 'Nonaktif',
+                                value: mode == ThemeMode.dark,
+                                onChanged: (v) =>
+                                    ThemeController.instance.setDark(v),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 22),
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: GlassSectionLabel('LAINNYA'),
+                        ),
+                        const SizedBox(height: 10),
+                        InfoCard(
+                          padding: EdgeInsets.zero,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: Column(
+                              children: [
+                                _NavRow(
+                                  icon: Icons.privacy_tip_outlined,
+                                  title: 'Kebijakan Privasi',
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const KebijakanPrivasiScreen(),
+                                    ),
+                                  ),
+                                ),
+                                Divider(
+                                  height: 1,
+                                  indent: 66,
+                                  endIndent: 16,
+                                  color: AppColors.divider(context),
+                                ),
+                                _NavRow(
+                                  icon: Icons.info_outline_rounded,
+                                  title: 'Tentang Aplikasi',
+                                  subtitle: 'SIMPEG Mobile V3',
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const TentangAplikasiScreen(),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        Center(
+                          child: Text(
+                            'SIMPEG Mobile · v3.0.0',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary(context),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                  ),
-                ],
-                const SizedBox(height: 22),
-                const _SectionLabel('TAMPILAN'),
-                const SizedBox(height: 10),
-                ValueListenableBuilder<ThemeMode>(
-                  valueListenable: ThemeController.instance.themeMode,
-                  builder: (context, mode, _) {
-                    return InfoCard(
-                      padding: EdgeInsets.zero,
-                      child: _SwitchRow(
-                        icon: Icons.dark_mode_rounded,
-                        title: 'Mode Gelap',
-                        subtitle: mode == ThemeMode.dark ? 'Aktif' : 'Nonaktif',
-                        value: mode == ThemeMode.dark,
-                        onChanged: (v) => ThemeController.instance.setDark(v),
-                        isLast: true,
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 22),
-                const _SectionLabel('LAINNYA'),
-                const SizedBox(height: 10),
-                InfoCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      _NavRow(
-                        icon: Icons.privacy_tip_outlined,
-                        title: 'Kebijakan Privasi',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const KebijakanPrivasiScreen(),
-                          ),
-                        ),
-                      ),
-                      _ThemedDivider(),
-                      _NavRow(
-                        icon: Icons.info_outline_rounded,
-                        title: 'Tentang Aplikasi',
-                        subtitle: 'SIMPEG Mobile V3',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const TentangAplikasiScreen(),
-                          ),
-                        ),
-                        isLast: true,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Center(
-                  child: Text(
-                    'SIMPEG Mobile · v3.0.0',
-                    style: TextStyle(fontSize: 11.5, color: Colors.grey[400]),
                   ),
                 ),
               ],
@@ -267,48 +323,13 @@ class _PengaturanScreenState extends State<PengaturanScreen>
   }
 }
 
-/// Divider tipis yang otomatis menyesuaikan warna dengan tema aktif,
-/// dipakai sebagai pemisah antar baris di dalam InfoCard.
-class _ThemedDivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Divider(
-      height: 1,
-      color: isDark ? const Color(0xFF2A3342) : const Color(0xFFF0F2F5),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  final String text;
-  const _SectionLabel(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 11.5,
-        fontWeight: FontWeight.bold,
-        color: isDark ? const Color(0xFF6D7A8A) : const Color(0xFF8B98A9),
-        letterSpacing: 0.6,
-      ),
-    );
-  }
-}
-
-/// Baris switch yang responsif: judul & subjudul boleh membungkus lebih
-/// dari 1 baris (mis. di layar sempit) tanpa membuat ikon/switch
-/// kehilangan posisi, karena `Row` disejajarkan ke atas (bukan tengah).
+/// Baris switch yang responsif bergaya frosted glass.
 class _SwitchRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
   final bool value;
   final ValueChanged<bool>? onChanged;
-  final bool isLast;
   final bool isBusy;
 
   const _SwitchRow({
@@ -317,7 +338,6 @@ class _SwitchRow extends StatelessWidget {
     this.subtitle,
     required this.value,
     required this.onChanged,
-    this.isLast = false,
     this.isBusy = false,
   });
 
@@ -326,21 +346,16 @@ class _SwitchRow extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: isDark
-                  ? FeatureScaffold.accent.withValues(alpha: 0.18)
-                  : const Color(0xFFEAF2FB),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            alignment: Alignment.center,
-            child: Icon(icon, size: 18, color: FeatureScaffold.accent),
+          GlassIconBox(
+            icon: icon,
+            color: isDark ? const Color(0xFF38BDF8) : FeatureScaffold.accent,
+            size: 38,
+            iconSize: 18,
+            borderRadius: 11,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -353,8 +368,8 @@ class _SwitchRow extends StatelessWidget {
                   softWrap: true,
                   style: TextStyle(
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF1B2733),
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary(context),
                   ),
                 ),
                 if (subtitle != null) ...[
@@ -364,9 +379,7 @@ class _SwitchRow extends StatelessWidget {
                     softWrap: true,
                     style: TextStyle(
                       fontSize: 11.5,
-                      color: isDark
-                          ? const Color(0xFF9AA6B2)
-                          : const Color(0xFF8B98A9),
+                      color: AppColors.textSecondary(context),
                     ),
                   ),
                 ],
@@ -383,7 +396,20 @@ class _SwitchRow extends StatelessWidget {
               : Switch(
                   value: value,
                   onChanged: onChanged,
-                  activeTrackColor: FeatureScaffold.accent,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: const Color(0xFF0284C7),
+                  inactiveThumbColor: isDark
+                      ? const Color(0xFFCBD5E1)
+                      : const Color(0xFF64748B),
+                  inactiveTrackColor: isDark
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : const Color(0xFFE2E8F0).withValues(alpha: 0.90),
+                  trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return const Color(0xFF38BDF8).withValues(alpha: 0.55);
+                    }
+                    return AppColors.divider(context);
+                  }),
                 ),
         ],
       ),
@@ -396,76 +422,69 @@ class _NavRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final VoidCallback onTap;
-  final bool isLast;
 
   const _NavRow({
     required this.icon,
     required this.title,
     this.subtitle,
     required this.onTap,
-    this.isLast = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.vertical(
-        bottom: isLast ? const Radius.circular(16) : Radius.zero,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            children: [
+              GlassIconBox(
+                icon: icon,
                 color: isDark
-                    ? FeatureScaffold.accent.withValues(alpha: 0.18)
-                    : const Color(0xFFEAF2FB),
-                borderRadius: BorderRadius.circular(10),
+                    ? const Color(0xFF38BDF8)
+                    : FeatureScaffold.accent,
+                size: 38,
+                iconSize: 18,
+                borderRadius: 11,
               ),
-              alignment: Alignment.center,
-              child: Icon(icon, size: 18, color: FeatureScaffold.accent),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    softWrap: true,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : const Color(0xFF1B2733),
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      subtitle!,
+                      title,
                       softWrap: true,
                       style: TextStyle(
-                        fontSize: 11.5,
-                        color: isDark
-                            ? const Color(0xFF9AA6B2)
-                            : const Color(0xFF8B98A9),
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary(context),
                       ),
                     ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        softWrap: true,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary(context),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: isDark ? const Color(0xFF4A5568) : const Color(0xFFB9C2CC),
-            ),
-          ],
+              Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textSecondary(context),
+              ),
+            ],
+          ),
         ),
       ),
     );

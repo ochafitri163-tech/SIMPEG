@@ -10,6 +10,8 @@ import '../../models/user_role.dart';
 import '../../services/api_service.dart';
 import 'payroll_screen.dart' show formatRupiah;
 import '../../theme/app_colors.dart';
+import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 
 /// Helper: konversi value (bisa num/double/int/String) ke int secara aman
 int _toInt(dynamic val) {
@@ -142,7 +144,6 @@ class InsentifScreen extends StatefulWidget {
 }
 
 class _InsentifScreenState extends State<InsentifScreen> {
-  static const Color navy = Color(0xFF0D2C6E);
   static const Color purpleStart = Color(0xFF9B59D9);
   static const Color purpleEnd = Color(0xFF6C3FB5);
 
@@ -162,217 +163,108 @@ class _InsentifScreenState extends State<InsentifScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF10151C) : const Color(0xFFF3F6F9),
-      body: Column(
-        children: [
-          _buildHeader(context),
-          Expanded(
-            child: FutureBuilder<List<InsentifItem>>(
-              future: _insentifFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(40),
-                      child: Text(
-                        'Gagal memuat data insentif: ${snapshot.error}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.textSecondary(context), fontSize: 13),
-                      ),
+    return FeatureScaffold(
+      title: 'Insentif Pekerjaan',
+      subtitle: 'Riwayat penerimaan insentif & slip resmi',
+      icon: Icons.stars_rounded,
+      child: FutureBuilder<List<InsentifItem>>(
+        future: _insentifFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat data insentif: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
                     ),
-                  );
-                }
-
-                final riwayatSemua = snapshot.data ?? [];
-                final InsentifItem? terbaru =
-                    riwayatSemua.isNotEmpty ? riwayatSemua.first : null;
-
-                if (terbaru == null) {
-                  return RefreshIndicator(
-                    onRefresh: _refresh,
-                    child: ListView(
-                      children: [
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(40),
-                            child: Text(
-                              'Belum ada data insentif',
-                              style: TextStyle(color: AppColors.textSecondary(context), fontSize: 13),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-                    children: [
-                      _buildHeroCard(terbaru),
-                      const SizedBox(height: 26),
-                      _buildSectionLabel('RIWAYAT INSENTIF'),
-                      const SizedBox(height: 10),
-                      _buildRiwayatCard(riwayatSemua),
-                      const SizedBox(height: 24),
-                      _buildCekDetailButton(terbaru),
-                    ],
                   ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.only(
-        bottomLeft: Radius.circular(28),
-        bottomRight: Radius.circular(28),
-      ),
-      child: Container(
-        width: double.infinity,
-        color: navy,
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Positioned(
-              right: -40,
-              top: -30,
-              child: Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withOpacity(0.06),
                 ),
               ),
-            ),
-            Padding(
-              padding: EdgeInsets.only(
-                top: MediaQuery.of(context).padding.top + 14,
-                left: 16,
-                right: 16,
-                bottom: 20,
-              ),
-              child: Row(
-                children: [
-                  InkWell(
-                    onTap: () => Navigator.pop(context),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.14),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.chevron_left_rounded,
-                          color: Colors.white, size: 22),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Insentif Pekerjaan',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                    ),
+            );
+          }
+
+          final riwayatSemua = snapshot.data ?? [];
+          final InsentifItem? terbaru =
+              riwayatSemua.isNotEmpty ? riwayatSemua.first : null;
+
+          if (terbaru == null) {
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: const [
+                  EmptyState(
+                    icon: Icons.stars_outlined,
+                    message: 'Belum ada data insentif',
                   ),
                 ],
               ),
+            );
+          }
+
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeroCard(terbaru),
+                        const SizedBox(height: 24),
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: GlassSectionLabel('RIWAYAT INSENTIF'),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildRiwayatCard(riwayatSemua),
+                        const SizedBox(height: 24),
+                        _buildCekDetailButton(terbaru),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
   Widget _buildHeroCard(InsentifItem item) {
     final total = item.slip?.jumlahDiterima ?? item.jumlah;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [purpleStart, purpleEnd],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: purpleEnd.withOpacity(0.35),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Text(
-            'Insentif Pekerjaan · ${item.periode}',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            formatRupiah(total),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            item.judul,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.85),
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionLabel(String label) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textSecondary(context),
-          letterSpacing: 0.6,
-        ),
-      ),
+    return GlassHeroBanner(
+      label: 'Insentif Pekerjaan · ${item.periode}',
+      amountText: formatRupiah(total),
+      subtitle: item.judul,
+      startColor: purpleStart,
+      endColor: purpleEnd,
     );
   }
 
   Widget _buildRiwayatCard(List<InsentifItem> riwayat) {
     if (riwayat.isEmpty) {
-      return _WhiteCard(
+      return InfoCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         child: Text(
           'Belum ada riwayat insentif',
-          style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary(context)),
+          style: TextStyle(
+            fontSize: 12.5,
+            color: AppColors.textSecondary(context),
+          ),
         ),
       );
     }
@@ -381,7 +273,8 @@ class _InsentifScreenState extends State<InsentifScreen> {
       Icons.wb_sunny_rounded,
       Icons.check_box_rounded,
     ];
-    return _WhiteCard(
+    return InfoCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Column(
         children: [
           for (int i = 0; i < riwayat.length; i++) ...[
@@ -390,50 +283,53 @@ class _InsentifScreenState extends State<InsentifScreen> {
               onTap: riwayat[i].slip == null
                   ? null
                   : () => _downloadInsentifPdf(riwayat[i]),
+              borderRadius: BorderRadius.circular(12),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 child: Row(
                   children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1E7FA),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(icons[i % icons.length],
-                          color: const Color(0xFF8E44AD), size: 20),
+                    GlassIconBox(
+                      icon: icons[i % icons.length],
+                      color: const Color(0xFF8E44AD),
+                      size: 42,
+                      iconSize: 20,
+                      borderRadius: 12,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            riwayat[i].judul,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.bold,
-                              color: navy,
+                      child: GlassTrailingRow(
+                        gap: 8,
+                        leading: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              riwayat[i].judul,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary(context),
+                              ),
                             ),
-                          ),
-                          Text(
-                            riwayat[i].periode,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary(context),
+                            const SizedBox(height: 2),
+                            Text(
+                              riwayat[i].periode,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary(context),
+                              ),
                             ),
+                          ],
+                        ),
+                        trailing: Text(
+                          formatRupiah(
+                              riwayat[i].slip?.jumlahDiterima ??
+                                  riwayat[i].jumlah),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary(context),
                           ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      formatRupiah(
-                          riwayat[i].slip?.jumlahDiterima ?? riwayat[i].jumlah),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: navy,
+                        ),
                       ),
                     ),
                   ],
@@ -447,34 +343,11 @@ class _InsentifScreenState extends State<InsentifScreen> {
   }
 
   Widget _buildCekDetailButton(InsentifItem item) {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: ElevatedButton.icon(
-        onPressed: _isGenerating ? null : () => _downloadInsentifPdf(item),
-        icon: _isGenerating
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
-                  color: Colors.white,
-                ),
-              )
-            : const Icon(Icons.description_outlined, size: 19),
-        label: Text(
-          _isGenerating ? 'Menyiapkan PDF...' : 'Cek Detail',
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: navy,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
+    return GlassPrimaryButton(
+      label: _isGenerating ? 'Menyiapkan PDF...' : 'Cek Detail',
+      icon: Icons.description_outlined,
+      isLoading: _isGenerating,
+      onPressed: () => _downloadInsentifPdf(item),
     );
   }
 
@@ -744,32 +617,6 @@ class _InsentifScreenState extends State<InsentifScreen> {
           ],
         ),
       ],
-    );
-  }
-}
-
-class _WhiteCard extends StatelessWidget {
-  final Widget child;
-
-  const _WhiteCard({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: child,
     );
   }
 }

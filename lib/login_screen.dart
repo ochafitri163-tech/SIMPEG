@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,16 +21,16 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
-  /// Warna biru tua yang sama dengan navbar dashboard.
+class _LoginScreenState extends State<LoginScreen>
+    with SingleTickerProviderStateMixin {
+  /// Palet utama selaras dengan identitas PERUMDAM Tirta Darma Ayu.
   static const Color _navy = Color(0xFF0D2C6E);
   static const Color _navyLight = Color(0xFF123A85);
 
-  /// Warna teks & permukaan.
+  /// Warna teks & permukaan kaca terang.
   static const Color _textDark = Color(0xFF16233A);
   static const Color _textMuted = Color(0xFF6B7789);
-  static const Color _fieldBg = Color(0xFFF6F8FC);
-  static const Color _borderColor = Color(0xFFE3E8F0);
+  static const Color _borderColor = Color(0xFF94A3B8);
 
   /// Konfigurasi batas percobaan login & waktu penguncian
   static const int _maxFailedAttempts = 5;
@@ -39,8 +40,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final TextEditingController _nikController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final FocusNode _nikFocusNode = FocusNode();
+  final FocusNode _passwordFocusNode = FocusNode();
   final GlobalKey<TurnstileCaptchaWidgetState> _turnstileKey =
       GlobalKey<TurnstileCaptchaWidgetState>();
+
+  late final AnimationController _entranceController;
+  late final Animation<double> _fadeAnim;
+  late final Animation<Offset> _slideAnim;
 
   bool _obscurePassword = true;
   String? _captchaToken;
@@ -68,6 +75,23 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
 
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
+    _fadeAnim = CurvedAnimation(
+      parent: _entranceController,
+      curve: Curves.easeOutCubic,
+    );
+    _slideAnim = Tween<Offset>(
+      begin: const Offset(0, 0.03),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _entranceController,
+      curve: Curves.easeOutCubic,
+    ));
+    _entranceController.forward();
+
     _muatAkunTersimpan();
     _checkLockoutStatus();
   }
@@ -75,6 +99,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void dispose() {
     _lockoutTimer?.cancel();
+    _entranceController.dispose();
+    _nikFocusNode.dispose();
+    _passwordFocusNode.dispose();
     _nikController.dispose();
     _passwordController.dispose();
 
@@ -452,247 +479,268 @@ class _LoginScreenState extends State<LoginScreen> {
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width < 400;
     final isVerySmallScreen = size.height < 600;
-    const bool isV2 = false;
+    final double verticalPad = isVerySmallScreen ? 10 : 16;
 
     return Scaffold(
-      body: Stack(
-        children: [
-          // Background air (TIDAK diubah)
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/bg_air.jpg',
-              fit: BoxFit.cover,
+      backgroundColor: Colors.white,
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.translucent,
+        child: Stack(
+          children: [
+            // Background air bersih di balik kartu login
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/bg_air.jpg',
+                fit: BoxFit.cover,
+              ),
             ),
-          ),
 
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isSmallScreen ? 16 : 24,
-                    vertical: isVerySmallScreen ? 10 : 16,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight,
+            SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final minBodyHeight =
+                      (constraints.maxHeight - verticalPad * 2)
+                          .clamp(0.0, double.infinity);
+
+                  return SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isSmallScreen ? 16 : 24,
+                      vertical: verticalPad,
                     ),
-                    child: Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          // Logo & Header ringkas
-                          _buildHeader(
-                            isSmallScreen: isSmallScreen,
-                            isVerySmallScreen: isVerySmallScreen,
-                            isV2: isV2,
-                          ),
-                          SizedBox(height: isVerySmallScreen ? 12 : 16),
-
-                          // KARTU LOGIN RINGKAS (TIDAK MEMANJANG KE BAWAH)
-                          Container(
-                            constraints: const BoxConstraints(maxWidth: 350),
-                            width: double.infinity,
-                            padding: EdgeInsets.symmetric(
-                              horizontal: isSmallScreen ? 18 : 22,
-                              vertical: isSmallScreen ? 18 : 20,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: _navy.withValues(alpha: 0.16),
-                                  blurRadius: 26,
-                                  offset: const Offset(0, 10),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: minBodyHeight),
+                      child: Center(
+                        child: FadeTransition(
+                          opacity: _fadeAnim,
+                          child: SlideTransition(
+                            position: _slideAnim,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                _buildHeader(
+                                  isSmallScreen: isSmallScreen,
+                                  isVerySmallScreen: isVerySmallScreen,
                                 ),
+                                SizedBox(height: isVerySmallScreen ? 12 : 16),
+                                _buildGlassLoginCard(
+                                  isSmallScreen: isSmallScreen,
+                                ),
+                                const SizedBox(height: 14),
+                                _buildFooterBadge(),
                               ],
                             ),
-                            child: AutofillGroup(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _buildLabeledField(
-                                    label: 'NIK',
-                                    controller: _nikController,
-                                    icon: Icons.badge_outlined,
-                                    hint: 'Masukkan NIK',
-                                    inputType: TextInputType.number,
-                                    autofillHints: const [
-                                      AutofillHints.username,
-                                    ],
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                      LengthLimitingTextInputFormatter(20),
-                                    ],
-                                    isSmall: isSmallScreen,
-                                    isV2: isV2,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  _buildLabeledField(
-                                    label: 'Kata Sandi',
-                                    controller: _passwordController,
-                                    icon: Icons.lock_outline_rounded,
-                                    hint: 'Masukkan kata sandi',
-                                    obscure: _obscurePassword,
-                                    autofillHints: const [
-                                      AutofillHints.password,
-                                    ],
-                                    suffix: IconButton(
-                                      icon: Icon(
-                                        _obscurePassword
-                                            ? Icons.visibility_off_rounded
-                                            : Icons.visibility_rounded,
-                                        color: _navy.withValues(alpha: 0.55),
-                                        size: 18,
-                                      ),
-                                      onPressed: () {
-                                        setState(() =>
-                                            _obscurePassword = !_obscurePassword);
-                                      },
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
-                                      splashRadius: 18,
-                                    ),
-                                    isSmall: isSmallScreen,
-                                    isV2: isV2,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  // Kode Keamanan + Captcha terintegrasi dalam 1 baris compact
-                                  _buildCaptchaSection(isSmallScreen, isV2),
-                                  const SizedBox(height: 10),
-                                  _buildIngatSaya(isSmallScreen),
-                                  if (_akunTersimpan.isNotEmpty) ...[
-                                    const SizedBox(height: 8),
-                                    _buildDaftarAkunTersimpan(isSmallScreen),
-                                  ],
-                                  if (_isLockedOut) ...[
-                                    const SizedBox(height: 10),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 7),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFFEF2F2),
-                                        borderRadius:
-                                            BorderRadius.circular(9),
-                                        border: Border.all(
-                                          color: const Color(0xFFFCA5A5),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.lock_clock_rounded,
-                                            color: Color(0xFFDC2626),
-                                            size: 17,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              'Akun dikunci sementara (${_formatLockoutTime(_remainingLockout)})',
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: Color(0xFF991B1B),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ] else if (_failedAttempts > 0) ...[
-                                    const SizedBox(height: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFFFFBEB),
-                                        borderRadius:
-                                            BorderRadius.circular(8),
-                                        border: Border.all(
-                                            color: const Color(0xFFFDE68A)),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.warning_amber_rounded,
-                                            color: Color(0xFFD97706),
-                                            size: 15,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                            child: Text(
-                                              'Gagal: $_failedAttempts/$_maxFailedAttempts (Sisa ${_maxFailedAttempts - _failedAttempts}x)',
-                                              style: const TextStyle(
-                                                fontSize: 10.5,
-                                                color: Color(0xFF92400E),
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 14),
-                                  _buildLoginButton(isSmallScreen, isV2),
-                                  const SizedBox(height: 10),
-                                  const Text(
-                                    'Pendaftaran & lupa kata sandi melalui website resmi',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: _textMuted,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w400,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
                           ),
-                          const SizedBox(height: 14),
-                          Text(
-                            '\u00A9 IT PERUMDAM Tirta Darma Ayu 2026',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: _navy.withValues(alpha: 0.75),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-            ],
-          ),
-        );
+          ],
+        ),
+      ),
+    );
   }
 
+  /// Kartu login utama dengan ukuran ringkas asli dan efek frosted glassmorphism.
+  Widget _buildGlassLoginCard({
+    required bool isSmallScreen,
+  }) {
+    const double cardRadius = 20;
 
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 350),
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(cardRadius),
+        boxShadow: [
+          BoxShadow(
+            color: _navy.withValues(alpha: 0.14),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(cardRadius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: CustomPaint(
+            foregroundPainter: const _GlassEdgePainter(radius: cardRadius),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: isSmallScreen ? 18 : 22,
+                vertical: isSmallScreen ? 18 : 20,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(cardRadius),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.80),
+                    const Color(0xFFF0F9FF).withValues(alpha: 0.68),
+                  ],
+                ),
+              ),
+              child: AutofillGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildLabeledField(
+                      label: 'NIK',
+                      controller: _nikController,
+                      focusNode: _nikFocusNode,
+                      icon: Icons.badge_outlined,
+                      hint: 'Masukkan NIK',
+                      inputType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
+                      onSubmitted: (_) => _passwordFocusNode.requestFocus(),
+                      autofillHints: const [AutofillHints.username],
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(20),
+                      ],
+                      isSmall: isSmallScreen,
+                    ),
+                    const SizedBox(height: 10),
+                    _buildLabeledField(
+                      label: 'Kata Sandi',
+                      controller: _passwordController,
+                      focusNode: _passwordFocusNode,
+                      icon: Icons.lock_outline_rounded,
+                      hint: 'Masukkan kata sandi',
+                      obscure: _obscurePassword,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) {
+                        if (!_isLoading && !_isLockedOut) _login();
+                      },
+                      autofillHints: const [AutofillHints.password],
+                      suffix: IconButton(
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off_rounded
+                              : Icons.visibility_rounded,
+                          color: _navy.withValues(alpha: 0.55),
+                          size: 18,
+                        ),
+                        onPressed: () {
+                          setState(
+                              () => _obscurePassword = !_obscurePassword);
+                        },
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        splashRadius: 18,
+                      ),
+                      isSmall: isSmallScreen,
+                    ),
+                    const SizedBox(height: 10),
+                    _buildCaptchaSection(),
+                    const SizedBox(height: 10),
+                    _buildIngatSaya(isSmallScreen),
+                    if (_akunTersimpan.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      _buildDaftarAkunTersimpan(isSmallScreen),
+                    ],
+                    if (_isLockedOut) ...[
+                      const SizedBox(height: 10),
+                      _buildStatusBanner(
+                        icon: Icons.lock_clock_rounded,
+                        message:
+                            'Akun dikunci sementara (${_formatLockoutTime(_remainingLockout)})',
+                        accentColor: const Color(0xFFDC2626),
+                        textColor: const Color(0xFF991B1B),
+                        backgroundColor:
+                            const Color(0xFFFEF2F2).withValues(alpha: 0.86),
+                        borderColor:
+                            const Color(0xFFFCA5A5).withValues(alpha: 0.85),
+                      ),
+                    ] else if (_failedAttempts > 0) ...[
+                      const SizedBox(height: 8),
+                      _buildStatusBanner(
+                        icon: Icons.warning_amber_rounded,
+                        message:
+                            'Gagal: $_failedAttempts/$_maxFailedAttempts (Sisa ${_maxFailedAttempts - _failedAttempts}x)',
+                        accentColor: const Color(0xFFD97706),
+                        textColor: const Color(0xFF92400E),
+                        backgroundColor:
+                            const Color(0xFFFFFBEB).withValues(alpha: 0.88),
+                        borderColor:
+                            const Color(0xFFFCD34D).withValues(alpha: 0.80),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    _buildLoginButton(),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Pendaftaran & lupa kata sandi melalui website resmi',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: _textMuted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-  /// Header tanpa kotak: logo ringkas, SIMPEG Mobile, lalu nama perusahaan.
+  Widget _buildStatusBanner({
+    required IconData icon,
+    required String message,
+    required Color accentColor,
+    required Color textColor,
+    required Color backgroundColor,
+    required Color borderColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: accentColor, size: 17),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: textColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Header tanpa kotak: logo bulat penuh seperti semula, SIMPEG Mobile, lalu nama perusahaan.
   Widget _buildHeader({
     required bool isSmallScreen,
     required bool isVerySmallScreen,
-    bool isV2 = false,
   }) {
     final double logoSize = isSmallScreen ? 48 : 54;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 1. Logo
         Container(
           width: logoSize,
           height: logoSize,
@@ -700,9 +748,7 @@ class _LoginScreenState extends State<LoginScreen> {
           decoration: BoxDecoration(
             color: Colors.white,
             shape: BoxShape.circle,
-            border: isV2
-                ? Border.all(color: const Color(0xFF38BDF8), width: 2)
-                : Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
             boxShadow: [
               BoxShadow(
                 color: _navy.withValues(alpha: 0.12),
@@ -733,42 +779,15 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
         const SizedBox(height: 8),
-
-        // 2. SIMPEG Mobile
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'SIMPEG Mobile',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: isSmallScreen ? 17 : 19,
-                fontWeight: FontWeight.w800,
-                color: isV2 ? const Color(0xFF0F172A) : _navy,
-                letterSpacing: 0.2,
-              ),
-            ),
-            if (isV2) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF06B6D4), Color(0xFF3B82F6)],
-                  ),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Text(
-                  'V2',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ],
+        Text(
+          'SIMPEG Mobile',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: isSmallScreen ? 17 : 19,
+            fontWeight: FontWeight.w800,
+            color: _navy,
+            letterSpacing: 0.2,
+          ),
         ),
         const SizedBox(height: 2),
         Text(
@@ -777,7 +796,7 @@ class _LoginScreenState extends State<LoginScreen> {
           style: TextStyle(
             fontSize: isSmallScreen ? 9.5 : 10.5,
             fontWeight: FontWeight.w700,
-            color: isV2 ? const Color(0xFF64748B) : const Color(0xFF475569),
+            color: const Color(0xFF475569),
             letterSpacing: 1.1,
           ),
         ),
@@ -785,9 +804,8 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-
-  /// Widget Cloudflare Turnstile Captcha Asli
-  Widget _buildCaptchaSection(bool isSmallScreen, [bool isV2 = false]) {
+  /// Widget Cloudflare Turnstile Captcha dalam wadah kaca transparan.
+  Widget _buildCaptchaSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -804,6 +822,9 @@ class _LoginScreenState extends State<LoginScreen> {
         TurnstileCaptchaWidget(
           key: _turnstileKey,
           siteKey: '0x4AAAAAAFxqVhtKbDN5l1rq',
+          backgroundColor: Colors.white.withValues(alpha: 0.64),
+          borderColor: _borderColor.withValues(alpha: 0.38),
+          borderRadius: 12,
           onVerified: (token) {
             setState(() => _captchaToken = token);
           },
@@ -818,7 +839,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildLoginButton(bool isSmallScreen, [bool isV2 = false]) {
+  Widget _buildLoginButton() {
     final locked = _isLockedOut;
     return SizedBox(
       width: double.infinity,
@@ -829,13 +850,9 @@ class _LoginScreenState extends State<LoginScreen> {
               ? const LinearGradient(
                   colors: [Color(0xFF94A3B8), Color(0xFF64748B)],
                 )
-              : isV2
-                  ? const LinearGradient(
-                      colors: [Color(0xFF0284C7), Color(0xFF2563EB)],
-                    )
-                  : const LinearGradient(
-                      colors: [_navy, _navyLight],
-                    ),
+              : const LinearGradient(
+                  colors: [_navy, _navyLight],
+                ),
           borderRadius: BorderRadius.circular(10),
           boxShadow: [
             BoxShadow(
@@ -880,9 +897,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Text(
                       locked
                           ? 'TERKUNCI (${_formatLockoutTime(_remainingLockout)})'
-                          : isV2
-                              ? 'MASUK KE SIMPEG V2'
-                              : 'MASUK',
+                          : 'MASUK',
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
@@ -907,6 +922,10 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Checkbox(
             value: _ingatSaya,
             activeColor: _navy,
+            side: BorderSide(
+              color: _borderColor.withValues(alpha: 0.75),
+              width: 1.4,
+            ),
             visualDensity: VisualDensity.compact,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             shape:
@@ -950,21 +969,26 @@ class _LoginScreenState extends State<LoginScreen> {
               minimumSize: const Size(0, 24),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Text('Hapus semua',
-                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
+            child: const Text(
+              'Hapus semua',
+              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
+            ),
           ),
       ],
     );
   }
 
-  /// Daftar akun tersimpan ringkas. Ketuk kartu -> form terisi otomatis.
+  /// Daftar akun tersimpan dalam panel kaca frosted ringkas.
   Widget _buildDaftarAkunTersimpan(bool isSmall) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: _fieldBg,
+        color: const Color(0xFFF0F9FF).withValues(alpha: 0.58),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _borderColor, width: 1.1),
+        border: Border.all(
+          color: const Color(0xFFBAE6FD).withValues(alpha: 0.68),
+          width: 1.1,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -972,8 +996,11 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.switch_account_rounded,
-                  size: 13, color: _navy.withValues(alpha: 0.70)),
+              Icon(
+                Icons.switch_account_rounded,
+                size: 13,
+                color: _navy.withValues(alpha: 0.70),
+              ),
               const SizedBox(width: 5),
               Text(
                 'Akun tersimpan (${_akunTersimpan.length})',
@@ -993,16 +1020,19 @@ class _LoginScreenState extends State<LoginScreen> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
                 onTap: _isLoading ? null : () => _pakaiAkun(akun),
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   decoration: BoxDecoration(
-                    color: terpilih ? _navy.withValues(alpha: 0.08) : Colors.white,
+                    color: terpilih
+                        ? _navy.withValues(alpha: 0.08)
+                        : Colors.white.withValues(alpha: 0.72),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: terpilih
                           ? _navy.withValues(alpha: 0.45)
-                          : _borderColor,
+                          : Colors.white.withValues(alpha: 0.90),
                       width: terpilih ? 1.2 : 1,
                     ),
                   ),
@@ -1079,91 +1109,188 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildLabeledField({
     required String label,
     required TextEditingController controller,
+    required FocusNode focusNode,
     IconData? icon,
     String? hint,
     bool obscure = false,
     Widget? suffix,
     TextInputType? inputType,
+    TextInputAction? textInputAction,
+    ValueChanged<String>? onSubmitted,
     List<TextInputFormatter>? inputFormatters,
     List<String>? autofillHints,
     required bool isSmall,
-    bool isV2 = false,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
-            color: isV2 ? const Color(0xFF0F172A) : _textDark,
+            color: _textDark,
             letterSpacing: 0.2,
           ),
         ),
         const SizedBox(height: 4),
-        Container(
-          height: 40,
-          decoration: BoxDecoration(
-            color: isV2 ? const Color(0xFFF8FAFC) : _fieldBg,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isV2 ? const Color(0xFFCBD5E1) : _borderColor,
-              width: 1.2,
-            ),
-          ),
-          child: Row(
-            children: [
-              if (icon != null) ...[
-                const SizedBox(width: 10),
-                Icon(
-                  icon,
-                  color: isV2
-                      ? const Color(0xFF0284C7)
-                      : _navy.withValues(alpha: 0.65),
-                  size: 17,
+        AnimatedBuilder(
+          animation: focusNode,
+          builder: (context, child) {
+            final hasFocus = focusNode.hasFocus;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              height: 40,
+              decoration: BoxDecoration(
+                color: hasFocus
+                    ? Colors.white.withValues(alpha: 0.90)
+                    : Colors.white.withValues(alpha: 0.64),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: hasFocus
+                      ? _navy.withValues(alpha: 0.78)
+                      : _borderColor.withValues(alpha: 0.38),
+                  width: hasFocus ? 1.4 : 1.1,
                 ),
-                const SizedBox(width: 6),
-              ],
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  obscureText: obscure,
-                  cursorColor: isV2 ? const Color(0xFF0284C7) : _navy,
-                  style: TextStyle(
-                    color: _textDark,
-                    fontSize: isSmall ? 13 : 13.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  keyboardType: inputType,
-                  inputFormatters: inputFormatters,
-                  autofillHints: autofillHints,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    suffixIcon: suffix,
-                    suffixIconConstraints: const BoxConstraints(
-                      minWidth: 32,
-                      minHeight: 20,
-                    ),
-                    hintText: hint,
-                    hintStyle: const TextStyle(
-                      color: Color(0xFFA3AEBF),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(
-                      vertical: 9,
-                      horizontal: icon != null ? 2 : 10,
-                    ),
-                  ),
-                ),
+                boxShadow: hasFocus
+                    ? [
+                        BoxShadow(
+                          color: _navy.withValues(alpha: 0.12),
+                          blurRadius: 8,
+                          spreadRadius: 0.5,
+                        ),
+                      ]
+                    : [
+                        BoxShadow(
+                          color: Colors.white.withValues(alpha: 0.55),
+                          blurRadius: 0,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
               ),
-              const SizedBox(width: 4),
-            ],
-          ),
+              child: Row(
+                children: [
+                  if (icon != null) ...[
+                    const SizedBox(width: 10),
+                    Icon(
+                      icon,
+                      color: hasFocus
+                          ? _navy
+                          : _navy.withValues(alpha: 0.65),
+                      size: 17,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Expanded(
+                    child: TextField(
+                      controller: controller,
+                      focusNode: focusNode,
+                      obscureText: obscure,
+                      cursorColor: _navy,
+                      textAlignVertical: TextAlignVertical.center,
+                      textInputAction: textInputAction,
+                      onSubmitted: onSubmitted,
+                      style: TextStyle(
+                        color: _textDark,
+                        fontSize: isSmall ? 13 : 13.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      keyboardType: inputType,
+                      inputFormatters: inputFormatters,
+                      autofillHints: autofillHints,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        suffixIcon: suffix,
+                        suffixIconConstraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 20,
+                        ),
+                        hintText: hint,
+                        hintStyle: const TextStyle(
+                          color: Color(0xFFA3AEBF),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w400,
+                        ),
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.symmetric(
+                          vertical: 9,
+                          horizontal: icon != null ? 2 : 10,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ),
+            );
+          },
         ),
       ],
     );
   }
+
+  /// Pil hak cipta transparan agar tetap kontras di atas gelombang air bawah.
+  Widget _buildFooterBadge() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.56),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.85),
+              width: 1,
+            ),
+          ),
+          child: Text(
+            '\u00A9 IT PERUMDAM Tirta Darma Ayu 2026',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _navy.withValues(alpha: 0.82),
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Melukis tepian highlight spekular tipis pada permukaan kartu kaca.
+class _GlassEdgePainter extends CustomPainter {
+  final double radius;
+
+  const _GlassEdgePainter({required this.radius});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(0.75),
+      Radius.circular(radius - 0.75),
+    );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Colors.white.withValues(alpha: 0.94),
+          const Color(0xFFBAE6FD).withValues(alpha: 0.56),
+        ],
+      ).createShader(rect);
+
+    canvas.drawRRect(rrect, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _GlassEdgePainter oldDelegate) =>
+      oldDelegate.radius != radius;
 }

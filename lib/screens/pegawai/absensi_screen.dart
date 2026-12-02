@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../models/pegawai_data.dart';
 import '../../services/api_service.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 
 /// Ambil ringkasan kehadiran bulan berjalan milik pegawai yang sedang
 /// login dari API Laravel lokal. Kalau belum ada data untuk
@@ -89,11 +91,17 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
           if (snapshot.hasError) {
             return Center(
               child: Padding(
-                padding: const EdgeInsets.all(40),
-                child: Text(
-                  'Gagal memuat data absensi: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat data absensi: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ),
             );
@@ -114,22 +122,26 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                   child: Column(
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Tingkat Kehadiran',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF7F8C8D),
+                          Expanded(
+                            child: Text(
+                              'Tingkat Kehadiran',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textSecondary(context),
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
                             '$persenHadir%',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: FeatureScaffold.navy,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary(context),
                             ),
                           ),
                         ],
@@ -142,9 +154,9 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                               ? 0
                               : summary.hadir / totalHariKerja,
                           minHeight: 10,
-                          backgroundColor: const Color(0xFFEDF1F5),
+                          backgroundColor: AppColors.divider(context),
                           valueColor:
-                              const AlwaysStoppedAnimation(Color(0xFF27AE60)),
+                              const AlwaysStoppedAnimation(Color(0xFF16A34A)),
                         ),
                       ),
                     ],
@@ -158,7 +170,7 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                         label: 'Hadir',
                         value: '${summary.hadir}',
                         icon: Icons.check_circle_rounded,
-                        color: const Color(0xFF27AE60),
+                        color: const Color(0xFF16A34A),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -167,7 +179,7 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                         label: 'Telat',
                         value: '${summary.telat}',
                         icon: Icons.watch_later_rounded,
-                        color: const Color(0xFFE67E22),
+                        color: const Color(0xFFD97706),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -176,27 +188,24 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                         label: 'Izin',
                         value: '${summary.izin}',
                         icon: Icons.event_busy_rounded,
-                        color: const Color(0xFF2E86AB),
+                        color: FeatureScaffold.accent,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                const Text(
-                  'CATATAN',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF8B98A9),
-                    letterSpacing: 0.6,
-                  ),
-                ),
+                const SizedBox(height: 22),
+                const GlassSectionLabel('CATATAN'),
                 const SizedBox(height: 10),
                 InfoCard(
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline_rounded,
-                          color: FeatureScaffold.accent, size: 20),
+                      const GlassIconBox(
+                        icon: Icons.info_outline_rounded,
+                        color: FeatureScaffold.accent,
+                        size: 36,
+                        iconSize: 18,
+                        borderRadius: 11,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -205,7 +214,10 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                               : 'Data absensi harian rinci akan tampil di sini setelah '
                                   'terhubung dengan sistem presensi (mesin fingerprint/API).',
                           style: TextStyle(
-                              fontSize: 12.5, color: Colors.grey[600]),
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: AppColors.textSecondary(context),
+                          ),
                         ),
                       ),
                     ],
@@ -239,28 +251,35 @@ class _StatCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
       child: Column(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 18),
+          GlassIconBox(
+            icon: icon,
+            color: color,
+            size: 38,
+            iconSize: 19,
+            borderRadius: 12,
           ),
           const SizedBox(height: 8),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1B2733),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary(context),
+              ),
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary(context),
+            ),
           ),
         ],
       ),

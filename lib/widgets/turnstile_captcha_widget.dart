@@ -10,6 +10,9 @@ class TurnstileCaptchaWidget extends StatefulWidget {
   final VoidCallback? onExpired;
   final ValueChanged<String>? onError;
   final String baseUrl;
+  final Color? backgroundColor;
+  final Color? borderColor;
+  final double borderRadius;
 
   const TurnstileCaptchaWidget({
     super.key,
@@ -18,6 +21,9 @@ class TurnstileCaptchaWidget extends StatefulWidget {
     this.onExpired,
     this.onError,
     this.baseUrl = 'http://localhost:8000',
+    this.backgroundColor,
+    this.borderColor,
+    this.borderRadius = 12,
   });
 
   @override
@@ -48,10 +54,12 @@ class TurnstileCaptchaWidgetState extends State<TurnstileCaptchaWidget> {
       height: 72,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
+        color: widget.backgroundColor ?? const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(widget.borderRadius),
         border: Border.all(
-          color: _isVerified ? const Color(0xFF10B981) : const Color(0xFFCBD5E1),
+          color: _isVerified
+              ? const Color(0xFF10B981)
+              : (widget.borderColor ?? const Color(0xFFCBD5E1)),
           width: 1.2,
         ),
       ),

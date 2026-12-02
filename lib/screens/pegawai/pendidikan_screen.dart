@@ -10,6 +10,8 @@ import '../../models/pegawai_data.dart';
 import '../../models/user_role.dart';
 import 'payroll_screen.dart' show formatRupiah;
 import '../../theme/app_colors.dart';
+import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 
 /// Ambil riwayat pendidikan pegawai yang sedang login dari REST API Laravel lokal.
 Future<List<PendidikanItem>> _fetchPendidikan(AppUser? user) async {
@@ -78,7 +80,6 @@ class PendidikanScreen extends StatefulWidget {
 
 class _PendidikanScreenState extends State<PendidikanScreen> {
   static const Color navy = Color(0xFF0D2C6E);
-  static const Color badgeBg = Color(0xFFE3F1F8);
 
   bool _isGenerating = false;
   late Future<List<PendidikanItem>> _pendidikanFuture;
@@ -96,198 +97,103 @@ class _PendidikanScreenState extends State<PendidikanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF10151C) : const Color(0xFFF3F6F9),
-      body: Column(
-        children: [
-          _buildHeader(context),
-          Expanded(
-            child: FutureBuilder<List<PendidikanItem>>(
-              future: _pendidikanFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(40),
-                      child: Text(
-                        'Gagal memuat data pendidikan: ${snapshot.error}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.textSecondary(context), fontSize: 13),
-                      ),
+    return FeatureScaffold(
+      title: 'Pendidikan',
+      subtitle: 'Riwayat jenjang pendidikan pegawai',
+      icon: Icons.school_rounded,
+      child: FutureBuilder<List<PendidikanItem>>(
+        future: _pendidikanFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat data pendidikan: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
                     ),
-                  );
-                }
-
-                final data = snapshot.data ?? [];
-
-                if (data.isEmpty) {
-                  return RefreshIndicator(
-                    onRefresh: _refresh,
-                    child: ListView(
-                      children: [
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(40),
-                            child: Text(
-                              'Belum ada data pendidikan',
-                              style: TextStyle(color: AppColors.textSecondary(context), fontSize: 13),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-                    children: [
-                      _buildSectionLabel('RIWAYAT PENDIDIKAN'),
-                      const SizedBox(height: 10),
-                      for (int i = 0; i < data.length; i++) ...[
-                        _buildPendidikanCard(data[i], isTerakhir: i == 0),
-                        const SizedBox(height: 14),
-                      ],
-                      const SizedBox(height: 10),
-                      _buildCekDetailButton(),
-                    ],
                   ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.only(
-        bottomLeft: Radius.circular(28),
-        bottomRight: Radius.circular(28),
-      ),
-      child: Container(
-        width: double.infinity,
-        color: navy,
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Positioned(
-              right: -40,
-              top: -30,
-              child: Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withOpacity(0.06),
                 ),
               ),
-            ),
-            Padding(
-              padding: EdgeInsets.only(
-                top: MediaQuery.of(context).padding.top + 14,
-                left: 16,
-                right: 16,
-                bottom: 24,
-              ),
-              child: Row(
-                children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => Navigator.maybePop(context),
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.14),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.chevron_left_rounded,
-                          color: Colors.white, size: 22),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Pendidikan',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                    ),
+            );
+          }
+
+          final data = snapshot.data ?? [];
+
+          if (data.isEmpty) {
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: const [
+                  EmptyState(
+                    icon: Icons.school_outlined,
+                    message: 'Belum ada data pendidikan',
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+            );
+          }
 
-  Widget _buildSectionLabel(String label) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textSecondary(context),
-          letterSpacing: 0.6,
-        ),
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(left: 4),
+                  child: GlassSectionLabel('RIWAYAT PENDIDIKAN'),
+                ),
+                const SizedBox(height: 10),
+                for (int i = 0; i < data.length; i++) ...[
+                  _buildPendidikanCard(data[i], isTerakhir: i == 0),
+                  const SizedBox(height: 14),
+                ],
+                const SizedBox(height: 10),
+                _buildCekDetailButton(),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 
   Widget _buildPendidikanCard(PendidikanItem item, {required bool isTerakhir}) {
-    return Container(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return GlassSurface(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      borderRadius: 18,
+      blurSigma: 14,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  item.jenjang,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: navy,
-                  ),
-                ),
+              StatusBadge(
+                label: item.jenjang,
+                color: isDark
+                    ? const Color(0xFF38BDF8)
+                    : const Color(0xFF0284C7),
               ),
+              const Spacer(),
               if (isTerakhir)
                 Text(
                   'Terakhir',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary(context)),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary(context),
+                  ),
                 ),
             ],
           ),
@@ -298,6 +204,7 @@ class _PendidikanScreenState extends State<PendidikanScreen> {
               Expanded(
                 child: _fieldColumn('JURUSAN', item.jurusan ?? '—'),
               ),
+              const SizedBox(width: 12),
               Expanded(
                 child: _fieldColumn('TAHUN LULUS', item.tahunLulus),
               ),
@@ -343,9 +250,28 @@ class _PendidikanScreenState extends State<PendidikanScreen> {
   }
 
   Widget _buildCekDetailButton() {
-    return SizedBox(
+    return Container(
       width: double.infinity,
       height: 52,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [navy, Color(0xFF1D4ED8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.24),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: navy.withValues(alpha: 0.28),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: ElevatedButton.icon(
         onPressed: _isGenerating ? null : _downloadPendidikanPdf,
         icon: _isGenerating
@@ -360,10 +286,12 @@ class _PendidikanScreenState extends State<PendidikanScreen> {
             : const Icon(Icons.description_outlined, size: 19),
         label: Text(
           _isGenerating ? 'Menyiapkan PDF...' : 'Cek Detail',
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
         style: ElevatedButton.styleFrom(
-          backgroundColor: navy,
+          backgroundColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          disabledBackgroundColor: Colors.black12,
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
