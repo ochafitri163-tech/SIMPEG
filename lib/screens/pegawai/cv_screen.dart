@@ -8,6 +8,10 @@ class _CvData {
   final Map<String, dynamic> pegawai;
   final List<Map<String, dynamic>> pendidikan;
   final List<Map<String, dynamic>> riwayatJabatan;
+  final List<Map<String, dynamic>> riwayatGolongan;
+  final List<Map<String, dynamic>> diklatMandiri;
+  final List<Map<String, dynamic>> sertifikasi;
+  final List<String> kompetensi;
   final List<Map<String, dynamic>> prestasi;
   final List<Map<String, dynamic>> keluarga;
   final List<Map<String, dynamic>> dokumen;
@@ -16,6 +20,10 @@ class _CvData {
     required this.pegawai,
     required this.pendidikan,
     required this.riwayatJabatan,
+    required this.riwayatGolongan,
+    required this.diklatMandiri,
+    required this.sertifikasi,
+    required this.kompetensi,
     required this.prestasi,
     required this.keluarga,
     required this.dokumen,
@@ -26,6 +34,10 @@ Future<_CvData> _fetchCvData(AppUser? user) async {
   Map<String, dynamic> pegMap = {};
   List<Map<String, dynamic>> pendList = [];
   List<Map<String, dynamic>> jabList = [];
+  List<Map<String, dynamic>> golList = [];
+  List<Map<String, dynamic>> diklatList = [];
+  List<Map<String, dynamic>> sertList = [];
+  List<String> kompList = [];
   List<Map<String, dynamic>> presList = [];
   List<Map<String, dynamic>> kelList = [];
   List<Map<String, dynamic>> dokList = [];
@@ -36,13 +48,25 @@ Future<_CvData> _fetchCvData(AppUser? user) async {
       final d = profRes['data'] as Map<String, dynamic>;
       pegMap = d;
       if (d['pendidikan'] is List) {
-        pendList = List<Map<String, dynamic>>.from(d['pendidikan'] as List);
+        pendList = (d['pendidikan'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       }
       if (d['riwayat_jabatan'] is List) {
-        jabList = List<Map<String, dynamic>>.from(d['riwayat_jabatan'] as List);
+        jabList = (d['riwayat_jabatan'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+      if (d['riwayat_golongan'] is List) {
+        golList = (d['riwayat_golongan'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+      if (d['diklat'] is List) {
+        diklatList = (d['diklat'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+      if (d['sertifikasi'] is List) {
+        sertList = (d['sertifikasi'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+      if (d['kompetensi'] is List) {
+        kompList = (d['kompetensi'] as List).map((e) => e.toString()).toList();
       }
       if (d['keluarga'] is List) {
-        kelList = List<Map<String, dynamic>>.from(d['keluarga'] as List);
+        kelList = (d['keluarga'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       }
     }
   } catch (e) {
@@ -67,6 +91,10 @@ Future<_CvData> _fetchCvData(AppUser? user) async {
     pegawai: pegMap,
     pendidikan: pendList,
     riwayatJabatan: jabList,
+    riwayatGolongan: golList,
+    diklatMandiri: diklatList,
+    sertifikasi: sertList,
+    kompetensi: kompList,
     prestasi: presList,
     keluarga: kelList,
     dokumen: dokList,
@@ -316,14 +344,44 @@ class _CvScreenState extends State<CvScreen> {
 
                 const SizedBox(height: 16),
 
-                // 4. DIKLAT & PELATIHAN
+                // 4. RIWAYAT GOLONGAN / PANGKAT
                 _buildCvSection(
-                  title: '4. DIKLAT & PELATIHAN',
+                  title: '4. RIWAYAT GOLONGAN / PANGKAT',
+                  icon: Icons.military_tech_rounded,
+                  children: [
+                    if (cv.riwayatGolongan.isEmpty && (golongan == '-' || golongan.isEmpty))
+                      _buildEmptyText('Belum ada data riwayat golongan.')
+                    else if (cv.riwayatGolongan.isEmpty)
+                      _buildItemCard(
+                        title: 'Golongan $golongan',
+                        subtitle: 'Golongan Aktif',
+                        trailing: 'Saat Ini',
+                      )
+                    else
+                      ...cv.riwayatGolongan.map((g) {
+                        final gol = (g['golongan'] ?? g['pangkat'] ?? '-').toString();
+                        final pangkat = (g['pangkat'] ?? '').toString();
+                        final noSk = (g['no_sk'] ?? '-').toString();
+                        final tmt = (g['tmt'] ?? '-').toString();
+                        return _buildItemCard(
+                          title: 'Golongan $gol${pangkat.isNotEmpty && pangkat != gol ? " ($pangkat)" : ""}',
+                          subtitle: noSk != '-' && noSk.isNotEmpty ? 'No. SK: $noSk' : null,
+                          trailing: 'TMT: $tmt',
+                        );
+                      }),
+                  ],
+                ),
+
+                const SizedBox(height: 16),
+
+                // 5. DIKLAT & PELATIHAN
+                _buildCvSection(
+                  title: '5. DIKLAT & PELATIHAN',
                   icon: Icons.card_membership_rounded,
                   children: [
-                    if (diklatDocs.isEmpty)
+                    if (diklatDocs.isEmpty && cv.diklatMandiri.isEmpty)
                       _buildEmptyText('Belum ada data diklat/pelatihan resmi.')
-                    else
+                    else ...[
                       ...diklatDocs.map((d) {
                         final judul = (d['judul'] ?? d['nomor'] ?? 'Sertifikat Diklat').toString();
                         final diunggah = (d['diunggah_oleh'] ?? 'Admin SDM').toString();
@@ -334,14 +392,60 @@ class _CvScreenState extends State<CvScreen> {
                           trailing: tgl,
                         );
                       }),
+                      ...cv.diklatMandiri.map((d) {
+                        final namaD = (d['nama'] ?? 'Diklat').toString();
+                        final peny = (d['penyelenggara'] ?? '-').toString();
+                        final thn = (d['tahun'] ?? '-').toString();
+                        return _buildItemCard(
+                          title: namaD,
+                          subtitle: peny,
+                          trailing: thn,
+                        );
+                      }),
+                    ],
                   ],
                 ),
 
+                if (cv.sertifikasi.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  _buildCvSection(
+                    title: 'SERTIFIKASI',
+                    icon: Icons.verified_rounded,
+                    children: cv.sertifikasi.map((s) {
+                      return _buildItemCard(
+                        title: (s['nama'] ?? '-').toString(),
+                        subtitle: (s['penyelenggara'] ?? '-').toString(),
+                        trailing: (s['tahun'] ?? '-').toString(),
+                      );
+                    }).toList(),
+                  ),
+                ],
+
+                if (cv.kompetensi.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  _buildCvSection(
+                    title: 'KOMPETENSI & KEAHLIAN',
+                    icon: Icons.psychology_rounded,
+                    children: cv.kompetensi
+                        .map((k) => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('•  ', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  Expanded(child: Text(k, style: const TextStyle(fontSize: 12.5, color: Color(0xFF1E293B)))),
+                                ],
+                              ),
+                            ))
+                        .toList(),
+                  ),
+                ],
+
                 const SizedBox(height: 16),
 
-                // 5. PRESTASI / PENGHARGAAN
+                // 6. PRESTASI / PENGHARGAAN
                 _buildCvSection(
-                  title: '5. PRESTASI & PENGHARGAAN',
+                  title: '6. PRESTASI & PENGHARGAAN',
                   icon: Icons.emoji_events_rounded,
                   children: [
                     if (cv.prestasi.isEmpty)
@@ -368,9 +472,9 @@ class _CvScreenState extends State<CvScreen> {
 
                 const SizedBox(height: 16),
 
-                // 6. SUSUNAN KELUARGA
+                // 7. SUSUNAN KELUARGA
                 _buildCvSection(
-                  title: '6. DATA KELUARGA',
+                  title: '7. DATA KELUARGA',
                   icon: Icons.family_restroom_rounded,
                   children: [
                     if (cv.keluarga.isEmpty)
