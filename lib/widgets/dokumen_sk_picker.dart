@@ -10,6 +10,7 @@ import '../models/sk_sanksi_service.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import 'konfirmasi_dialog.dart';
+import 'role_task_glass.dart';
 
 /// Satu dokumen tambahan yang sedang disusun SDM (judul diisi bebas).
 class DokumenTambahanDraft {
@@ -565,13 +566,7 @@ class _DokumenSkPickerState extends State<DokumenSkPicker> {
       }
     }
 
-    String resolvedUrl = trimmed;
-    if (trimmed.startsWith('/storage/') || trimmed.startsWith('storage/')) {
-      final host =
-          ApiService.baseUrl.replaceAll('/api/v1', '').replaceAll('/api', '');
-      final cleanPath = trimmed.startsWith('/') ? trimmed : '/$trimmed';
-      resolvedUrl = '$host$cleanPath';
-    }
+    final resolvedUrl = ApiService.resolveUrl(trimmed) ?? trimmed;
 
     _tampilkanDetailDokumen(
       namaFile: _namaFile(resolvedUrl),
@@ -631,15 +626,24 @@ class _DokumenSkPickerState extends State<DokumenSkPicker> {
       children: [
         Row(
           children: [
-            const Icon(Icons.attach_file_rounded, size: 15, color: _navy),
+            Icon(
+              Icons.attach_file_rounded,
+              size: 15,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF93C5FD)
+                  : _navy,
+            ),
             const SizedBox(width: 6),
-            Text(
-              'DOKUMEN TAMBAHAN (OPSIONAL)',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
-                color: AppColors.textSecondary(context),
+            Expanded(
+              child: Text(
+                'DOKUMEN TAMBAHAN (OPSIONAL)',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.4,
+                  color: AppColors.textSecondary(context),
+                ),
               ),
             ),
           ],
@@ -811,13 +815,15 @@ class _DokumenSkPickerState extends State<DokumenSkPicker> {
   Widget _kartuTambahan(int index) {
     final item = c.tambahan[index];
     final sedang = _sedangUnggahTambahan == index;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final btnColor = isDark ? const Color(0xFF93C5FD) : _navy;
 
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _accent.withValues(alpha: 0.3)),
+      decoration: roleGlassSubDecoration(
+        context,
+        borderColor: _accent.withValues(alpha: 0.30),
+        radius: 14,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -881,10 +887,7 @@ class _DokumenSkPickerState extends State<DokumenSkPicker> {
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceMuted(context),
-                    borderRadius: BorderRadius.circular(9),
-                  ),
+                  decoration: roleGlassSubDecoration(context, radius: 10),
                   child: Row(
                     children: [
                       Icon(
@@ -941,11 +944,11 @@ class _DokumenSkPickerState extends State<DokumenSkPicker> {
                 style: const TextStyle(fontSize: 12),
               ),
               style: OutlinedButton.styleFrom(
-                foregroundColor: _navy,
-                side: BorderSide(color: _navy.withValues(alpha: 0.4)),
+                foregroundColor: btnColor,
+                side: BorderSide(color: btnColor.withValues(alpha: 0.45)),
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9)),
+                    borderRadius: BorderRadius.circular(10)),
               ),
             ),
           ),
@@ -958,20 +961,20 @@ class _DokumenSkPickerState extends State<DokumenSkPicker> {
     final berkas = c[jenis];
     final terisi = berkas.isNotEmpty;
     final sedang = _sedangUnggah == jenis;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final btnColor = isDark ? const Color(0xFF93C5FD) : _navy;
 
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: terisi
-            ? _green.withValues(alpha: 0.05)
-            : AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: terisi
-              ? _green.withValues(alpha: 0.3)
-              : AppColors.divider(context),
-          width: 1,
-        ),
+      decoration: roleGlassSubDecoration(
+        context,
+        tint: terisi ? _green : null,
+        borderColor: terisi
+            ? _green.withValues(alpha: 0.32)
+            : (isDark
+                ? Colors.white.withValues(alpha: 0.14)
+                : AppColors.divider(context)),
+        radius: 14,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1037,10 +1040,7 @@ class _DokumenSkPickerState extends State<DokumenSkPicker> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceMuted(context),
-                      borderRadius: BorderRadius.circular(9),
-                    ),
+                    decoration: roleGlassSubDecoration(context, radius: 10),
                     child: Row(
                       children: [
                         Icon(
@@ -1097,11 +1097,11 @@ class _DokumenSkPickerState extends State<DokumenSkPicker> {
                 style: const TextStyle(fontSize: 12),
               ),
               style: OutlinedButton.styleFrom(
-                foregroundColor: _navy,
-                side: BorderSide(color: _navy.withValues(alpha: 0.4)),
+                foregroundColor: btnColor,
+                side: BorderSide(color: btnColor.withValues(alpha: 0.45)),
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9)),
+                    borderRadius: BorderRadius.circular(10)),
               ),
             ),
           ),

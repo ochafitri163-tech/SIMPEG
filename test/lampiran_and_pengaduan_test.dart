@@ -159,6 +159,16 @@ void main() {
 
       await tester.pump();
 
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName == 'assets/images/logo.png',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.business_rounded), findsNothing);
       expect(find.text('Lampiran #1: Foto Bukti Pelapor #1'), findsOneWidget);
       expect(find.text('Nama Berkas: Foto_Bukti_1.jpg'), findsOneWidget);
       expect(find.text('Lampiran #2: Dokumen Pendukung #1'), findsOneWidget);

@@ -6,8 +6,11 @@ import '../../models/sk_sanksi_service.dart';
 import '../../models/user_role.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/dokumen_sk_picker.dart';
+import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 import '../../widgets/konfirmasi_dialog.dart';
 import '../../widgets/role_guard.dart';
+import '../../widgets/role_task_glass.dart';
 
 /// =============================================================
 /// SDM — PENERBITAN SK SANKSI
@@ -59,7 +62,7 @@ class _TerbitkanSkScreenState extends State<TerbitkanSkScreen> {
   String _jenisSanksi = jenisSanksiPilihan.first;
   String _tingkat = 'Sedang';
   DateTime _tanggalBerlaku = DateTime.now();
-  bool _validasiLisanDirut = true;
+  final bool _validasiLisanDirut = true;
   bool _mencariPegawai = false;
   bool _menyimpan = false;
   String? _pesanPegawai;
@@ -315,15 +318,11 @@ class _TerbitkanSkScreenState extends State<TerbitkanSkScreen> {
     return RoleGuard(
       user: widget.user,
       allowedRoles: const [UserRole.sdm],
-      child: Scaffold(
-        backgroundColor: AppColors.pageBackground(context),
-        appBar: AppBar(
-          backgroundColor: _navy,
-          foregroundColor: Colors.white,
-          title: const Text('Terbitkan SK Sanksi',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        ),
-        body: SingleChildScrollView(
+      child: FeatureScaffold(
+        title: 'Terbitkan SK Sanksi',
+        subtitle: 'Penerbitan SK sanksi disiplin & berkas wajib',
+        icon: Icons.gavel_rounded,
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -368,7 +367,8 @@ class _TerbitkanSkScreenState extends State<TerbitkanSkScreen> {
               _judulBagian('2. Isi Keputusan', icon: Icons.gavel_rounded),
               _kartu([
                 DropdownButtonFormField<String>(
-                  value: _tingkat,
+                  isExpanded: true,
+                  initialValue: _tingkat,
                   decoration: _dekorasi('Tingkat pelanggaran'),
                   items: [
                     for (final t in tingkatSanksiPilihan)
@@ -380,7 +380,8 @@ class _TerbitkanSkScreenState extends State<TerbitkanSkScreen> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: _jenisSanksi,
+                  isExpanded: true,
+                  initialValue: _jenisSanksi,
                   decoration: _dekorasi('Jenis sanksi'),
                   items: [
                     for (final j in jenisSanksiPilihan)
@@ -453,9 +454,12 @@ class _TerbitkanSkScreenState extends State<TerbitkanSkScreen> {
                         const Icon(Icons.event_rounded,
                             size: 17, color: _accent),
                         const SizedBox(width: 8),
-                        Text(
-                          formatTanggalIndonesia(_tanggalBerlaku),
-                          style: const TextStyle(fontSize: 13),
+                        Expanded(
+                          child: Text(
+                            formatTanggalIndonesia(_tanggalBerlaku),
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13),
+                          ),
                         ),
                       ],
                     ),
@@ -519,13 +523,16 @@ class _TerbitkanSkScreenState extends State<TerbitkanSkScreen> {
               Icon(icon, size: 15, color: _accent),
               const SizedBox(width: 6),
             ],
-            Text(
-              teks.toUpperCase(),
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.5,
-                color: AppColors.textSecondary(context),
+            Flexible(
+              child: Text(
+                teks.toUpperCase(),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                  color: AppColors.textSecondary(context),
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -539,27 +546,26 @@ class _TerbitkanSkScreenState extends State<TerbitkanSkScreen> {
         ),
       );
 
-  Widget _kartu(List<Widget> anak) => Container(
+  Widget _kartu(List<Widget> anak) => GlassSurface(
         width: double.infinity,
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.card(context),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.divider(context), width: 1),
-          boxShadow: AppColors.cardShadow(context),
+        borderRadius: 18,
+        blurSigma: 14,
+        enableBlur: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: anak,
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: anak),
       );
 
   InputDecoration _dekorasi(String label, {String? prefixText}) =>
-      InputDecoration(
+      roleGlassInputDecoration(
+        context,
         labelText: label,
-        labelStyle: const TextStyle(fontSize: 13),
         prefixText: prefixText,
         isDense: true,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       );
 
   Widget _field({

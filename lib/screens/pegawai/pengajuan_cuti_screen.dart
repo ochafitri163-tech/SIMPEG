@@ -561,11 +561,7 @@ class _CutiTabViewState extends State<CutiTabView>
             Container(
               width: double.infinity,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_navy, Color(0xFF1D4ED8)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: _navy,
                 borderRadius: BorderRadius.circular(11),
                 border: Border.all(
                   color: Colors.white.withValues(alpha: 0.24),

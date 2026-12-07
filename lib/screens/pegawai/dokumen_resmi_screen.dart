@@ -107,7 +107,7 @@ class _DokumenResmiScreenState extends State<DokumenResmiScreen> {
     var url = rawUrl.trim();
 
     final baseUri = Uri.tryParse(ApiService.baseUrl);
-    final baseOrigin = baseUri != null ? '${baseUri.scheme}://${baseUri.host}:${baseUri.port}' : '';
+    final baseOrigin = baseUri?.origin ?? '';
 
     if (url.startsWith('/')) {
       return '$baseOrigin$url';
@@ -115,12 +115,23 @@ class _DokumenResmiScreenState extends State<DokumenResmiScreen> {
 
     final uri = Uri.tryParse(url);
     if (uri != null && baseUri != null) {
-      if ((uri.host == '127.0.0.1' || uri.host == 'localhost') && (baseUri.host != '127.0.0.1' && baseUri.host != 'localhost')) {
-        return uri.replace(host: baseUri.host, port: baseUri.port).toString();
+      final query = uri.hasQuery ? '?${uri.query}' : '';
+      final fragment = uri.hasFragment ? '#${uri.fragment}' : '';
+
+      if (uri.host == '127.0.0.1' || uri.host == 'localhost') {
+        if (baseUri.host != '127.0.0.1' && baseUri.host != 'localhost') {
+          return '$baseOrigin${uri.path}$query$fragment';
+        }
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          final targetPort = baseUri.hasPort ? ':${baseUri.port}' : '';
+          return '${baseUri.scheme}://10.0.2.2$targetPort${uri.path}$query$fragment';
+        }
       }
-      if (defaultTargetPlatform == TargetPlatform.android && (uri.host == '127.0.0.1' || uri.host == 'localhost')) {
-        final targetHost = (baseUri.host != '127.0.0.1' && baseUri.host != 'localhost') ? baseUri.host : '10.0.2.2';
-        return uri.replace(host: targetHost, port: baseUri.port).toString();
+
+      if (baseUri.scheme == 'https' &&
+          uri.scheme == 'http' &&
+          uri.host == baseUri.host) {
+        return '$baseOrigin${uri.path}$query$fragment';
       }
     }
 

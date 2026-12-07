@@ -499,14 +499,16 @@ class GlassHeroBanner extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -685,7 +687,7 @@ class GlassHighlightRow extends StatelessWidget {
   }
 }
 
-/// Primary glass-accented CTA button with subtle white rim and gradient fill.
+/// Primary glass-accented CTA button with subtle white rim and solid fill.
 class GlassPrimaryButton extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -701,22 +703,26 @@ class GlassPrimaryButton extends StatelessWidget {
     this.isLoading = false,
     this.onPressed,
     this.startColor = const Color(0xFF0D2C6E),
-    this.endColor = const Color(0xFF1D4ED8),
+    this.endColor = const Color(0xFF0D2C6E),
   });
 
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(15);
+    final bool isSolid = startColor == endColor;
 
     return Container(
       width: double.infinity,
       height: 52,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [startColor, endColor],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: isSolid ? startColor : null,
+        gradient: isSolid
+            ? null
+            : LinearGradient(
+                colors: [startColor, endColor],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
         borderRadius: radius,
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.24),
@@ -773,4 +779,387 @@ class GlassPrimaryButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens a frosted glass modal bottom sheet with translucent barrier and
+/// transparent route background so [GlassBottomSheetSurface] can blur content
+/// underneath.
+Future<T?> showGlassModalBottomSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = true,
+  bool useSafeArea = false,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    useSafeArea: useSafeArea,
+    backgroundColor: Colors.transparent,
+    barrierColor: const Color(0xFF061124).withValues(alpha: 0.44),
+    builder: builder,
+  );
+}
+
+/// Top grab handle for glassmorphism bottom sheets.
+class GlassSheetDragHandle extends StatelessWidget {
+  final EdgeInsetsGeometry margin;
+
+  const GlassSheetDragHandle({
+    super.key,
+    this.margin = const EdgeInsets.only(bottom: 14),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Center(
+      child: Container(
+        width: 42,
+        height: 4.5,
+        margin: margin,
+        decoration: BoxDecoration(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.24)
+              : const Color(0xFF0D2C6E).withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+    );
+  }
+}
+
+/// Frosted glass bottom-sheet container with backdrop blur, specular top rim,
+/// and light/dark adaptive gradient.
+class GlassBottomSheetSurface extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double sheetRadius;
+  final double blurSigma;
+  final double? maxHeight;
+
+  const GlassBottomSheetSurface({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 20),
+    this.sheetRadius = 28,
+    this.blurSigma = 22,
+    this.maxHeight,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final topRadius = BorderRadius.vertical(top: Radius.circular(sheetRadius));
+
+    return Container(
+      constraints:
+          maxHeight != null ? BoxConstraints(maxHeight: maxHeight!) : null,
+      decoration: BoxDecoration(
+        borderRadius: topRadius,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.44 : 0.16),
+            blurRadius: 30,
+            offset: const Offset(0, -10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: topRadius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: topRadius,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [
+                        const Color(0xFF162033).withValues(alpha: 0.88),
+                        const Color(0xFF0F172A).withValues(alpha: 0.84),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.88),
+                        const Color(0xFFF0F9FF).withValues(alpha: 0.80),
+                        Colors.white.withValues(alpha: 0.86),
+                      ],
+              ),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.15)
+                    : Colors.white.withValues(alpha: 0.92),
+                width: 1.2,
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: padding,
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Consistent header row for glassmorphism modal bottom sheets.
+class GlassSheetHeader extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Color accentColor;
+  final VoidCallback onClose;
+
+  const GlassSheetHeader({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.onClose,
+    this.subtitle,
+    this.accentColor = const Color(0xFF2E86AB),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary =
+        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
+    return Row(
+      children: [
+        Icon(icon, color: accentColor, size: 24),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: textPrimary,
+                ),
+              ),
+              if (subtitle != null && subtitle!.isNotEmpty)
+                Text(
+                  subtitle!,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: textSecondary,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        IconButton(
+          onPressed: onClose,
+          icon: const Icon(Icons.close_rounded),
+          visualDensity: VisualDensity.compact,
+        ),
+      ],
+    );
+  }
+}
+
+/// Frosted selectable card used inside glassmorphism picker sheets.
+class GlassOptionCard extends StatelessWidget {
+  final Widget child;
+  final VoidCallback onTap;
+  final bool isSelected;
+  final Color accentColor;
+  final double borderRadius;
+  final EdgeInsetsGeometry padding;
+
+  const GlassOptionCard({
+    super.key,
+    required this.child,
+    required this.onTap,
+    this.isSelected = false,
+    this.accentColor = const Color(0xFF2E86AB),
+    this.borderRadius = 14,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final radius = BorderRadius.circular(borderRadius);
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: radius,
+      child: Ink(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isSelected
+                ? [
+                    accentColor.withValues(alpha: isDark ? 0.24 : 0.14),
+                    accentColor.withValues(alpha: isDark ? 0.14 : 0.08),
+                  ]
+                : (isDark
+                    ? [
+                        Colors.white.withValues(alpha: 0.09),
+                        Colors.white.withValues(alpha: 0.05),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.78),
+                        const Color(0xFFF0F9FF).withValues(alpha: 0.62),
+                      ]),
+          ),
+          border: Border.all(
+            color: isSelected
+                ? accentColor
+                : (isDark
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : const Color(0xFF0284C7).withValues(alpha: 0.16)),
+            width: isSelected ? 1.8 : 1.0,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Padding(
+            padding: padding,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens a frosted glass dialog with a translucent dark barrier.
+Future<T?> showGlassDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = false,
+}) {
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierColor: const Color(0xFF061124).withValues(alpha: 0.44),
+    builder: builder,
+  );
+}
+
+/// Frosted glass dialog container with backdrop blur, specular rim, and
+/// adaptive light/dark gradient.
+class GlassDialogSurface extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double borderRadius;
+  final double blurSigma;
+  final double maxWidth;
+
+  const GlassDialogSurface({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(20, 20, 20, 18),
+    this.borderRadius = 22,
+    this.blurSigma = 22,
+    this.maxWidth = 420,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final radius = BorderRadius.circular(borderRadius);
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.46 : 0.18),
+                blurRadius: 30,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+              child: Container(
+                padding: padding,
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: isDark
+                        ? [
+                            const Color(0xFF162033).withValues(alpha: 0.90),
+                            const Color(0xFF0F172A).withValues(alpha: 0.86),
+                          ]
+                        : [
+                            Colors.white.withValues(alpha: 0.90),
+                            const Color(0xFFF0F9FF).withValues(alpha: 0.82),
+                            Colors.white.withValues(alpha: 0.88),
+                          ],
+                  ),
+                  border: Border.all(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.16)
+                        : Colors.white.withValues(alpha: 0.94),
+                    width: 1.2,
+                  ),
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens a stateful frosted glass modal bottom sheet that handles keyboard
+/// insets and height constraints consistently.
+Future<T?> showGlassStatefulSheet<T>({
+  required BuildContext context,
+  required Widget Function(
+    BuildContext ctx,
+    void Function(void Function()) setSheetState,
+  ) builder,
+  double maxHeightFraction = 0.88,
+  EdgeInsetsGeometry padding = const EdgeInsets.fromLTRB(20, 14, 20, 24),
+}) {
+  return showGlassModalBottomSheet<T>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheetState) {
+        final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+        final screenHeight = MediaQuery.of(ctx).size.height;
+        final maxHeight = ((screenHeight - bottomInset) * maxHeightFraction)
+            .clamp(180.0, screenHeight * maxHeightFraction);
+
+        return Padding(
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: GlassBottomSheetSurface(
+            maxHeight: maxHeight,
+            padding: padding,
+            child: builder(ctx, setSheetState),
+          ),
+        );
+      },
+    ),
+  );
 }

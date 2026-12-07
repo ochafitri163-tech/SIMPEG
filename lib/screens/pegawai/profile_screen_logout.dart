@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:simpeg_mobile/login_screen.dart';
 import '../../services/api_service.dart';
-import '../../services/onesignal_service.dart';
 
 Future<void> confirmLogoutPatched(context) async {
   const danger = Color(0xFFE74C3C);

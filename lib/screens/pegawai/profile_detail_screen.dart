@@ -1198,11 +1198,7 @@ class _TabChip extends StatelessWidget {
       return Container(
         padding: padding,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF0D2C6E), Color(0xFF1D4ED8)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          color: ProfileDetailScreen.navy,
           borderRadius: BorderRadius.circular(13),
           border: Border.all(
             color: Colors.white.withValues(alpha: 0.28),

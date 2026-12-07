@@ -399,7 +399,7 @@ void main() {
     expect(find.byType(FeatureScaffold), findsOneWidget);
     expect(find.text('Pendidikan'), findsOneWidget);
     expect(find.text('Teknik Lingkungan'), findsOneWidget);
-    expect(find.text('Cek Detail'), findsOneWidget);
+    expect(find.text('Cek Detail'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await pumpSubscreen(

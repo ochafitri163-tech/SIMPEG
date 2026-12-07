@@ -368,9 +368,9 @@ class _FormDokumenSheetState extends State<_FormDokumenSheet> {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE74C3C).withOpacity(0.08),
+                    color: const Color(0xFFE74C3C).withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE74C3C).withOpacity(0.4)),
+                    border: Border.all(color: const Color(0xFFE74C3C).withValues(alpha: 0.4)),
                   ),
                   child: Row(
                     children: [

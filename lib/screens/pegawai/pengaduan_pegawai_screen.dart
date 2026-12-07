@@ -7,11 +7,11 @@ import '../../models/task_model.dart';
 import '../../models/user_role.dart';
 import '../../widgets/media_lampiran_picker.dart';
 import '../../widgets/pegawai_picker_sheet.dart';
+import '../../widgets/konfirmasi_dialog.dart';
 import 'status_pengaduan_screen.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
 import '../../widgets/glass_ui.dart';
-
 
 /// Halaman "Pengaduan Pegawai" — form untuk mengirimkan keluhan/pengaduan
 /// pegawai. Setelah dikirim, pengaduan disimpan lewat [PengaduanService].
@@ -24,6 +24,7 @@ class PengaduanPegawaiScreen extends StatefulWidget {
 }
 
 class _PengaduanPegawaiScreenState extends State<PengaduanPegawaiScreen> {
+  static const Color navy = Color(0xFF0D2C6E);
   static const Color accent = Color(0xFF2E86AB);
   static const Color red = Color(0xFFE74C3C);
   Color get labelDark => AppColors.textPrimary(context);
@@ -33,26 +34,6 @@ class _PengaduanPegawaiScreenState extends State<PengaduanPegawaiScreen> {
     'Pelanggaran Administrasi',
     'Pelanggaran Teknik',
   ];
-
-  static const Map<String, String> _kategoriNotes = {
-    'Pelanggaran Administrasi':
-        'Mencakup masalah SDM/kepegawaian internal, seperti: keterlambatan '
-            'atau ketidakhadiran kerja, pelanggaran jam kerja, hasil setoran/'
-            'pendapatan yang tidak disetorkan atau tidak sesuai (masalah '
-            'keuangan), penyalahgunaan wewenang atau fasilitas kantor, '
-            'ketidaksesuaian data kepegawaian, serta pelanggaran kedisiplinan '
-            'dan kode etik pegawai lainnya.',
-    'Pelanggaran Teknik':
-        'Mencakup masalah pekerjaan teknis/lapangan, seperti: ukuran atau '
-            'spesifikasi pekerjaan tidak sesuai (contoh: panjang pipa yang '
-            'terpasang di lapangan tidak sama dengan yang tercatat pada '
-            'laporan), kualitas material/pemasangan tidak sesuai standar '
-            '(SNI/SOP), kesalahan pencatatan meter air atau data teknis, '
-            'pekerjaan tidak sesuai gambar teknis (as-built drawing), '
-            'keterlambatan penyelesaian pekerjaan teknis, kerusakan sarana/'
-            'prasarana produksi dan distribusi air yang tidak dilaporkan, '
-            'serta pelanggaran prosedur keselamatan kerja (K3) di lapangan.',
-  };
 
   static const int _minDeskripsiLength = 30;
 
@@ -98,102 +79,39 @@ class _PengaduanPegawaiScreenState extends State<PengaduanPegawaiScreen> {
   }
 
   Future<void> _pilihKategori() async {
-    final selected = await showModalBottomSheet<String>(
+    final selected = await showGlassModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.card(context),
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.75,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      color: AppColors.divider(context),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Pilih Kategori',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.bold,
-                          color: labelDark,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Flexible(
-                    child: ListView(
-                      shrinkWrap: true,
-                      padding: EdgeInsets.zero,
-                      children: [
-                        for (final k in _kategoriOptions)
-                          InkWell(
-                            onTap: () => Navigator.pop(context, k),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 20, vertical: 12),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          k,
-                                          style: TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.bold,
-                                            color: labelDark,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          _kategoriNotes[k] ?? '',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            height: 1.4,
-                                            color: hintGrey,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (_kategori == k) ...[
-                                    const SizedBox(width: 10),
-                                    const Icon(Icons.check_rounded,
-                                        color: accent, size: 20),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 6),
-                      ],
-                    ),
-                  ),
-                ],
+      builder: (ctx) {
+        return GlassBottomSheetSurface(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.75,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const GlassSheetDragHandle(margin: EdgeInsets.only(bottom: 16)),
+              GlassSheetHeader(
+                icon: Icons.category_rounded,
+                title: 'Pilih Kategori',
+                subtitle: 'Pilih jenis kategori pengaduan',
+                accentColor: accent,
+                onClose: () => Navigator.pop(ctx),
               ),
-            ),
+              const SizedBox(height: 16),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (int i = 0; i < _kategoriOptions.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 10),
+                        _buildKategoriOptionCard(ctx, _kategoriOptions[i]),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -203,41 +121,72 @@ class _PengaduanPegawaiScreenState extends State<PengaduanPegawaiScreen> {
     setState(() => _kategori = selected);
   }
 
-  Future<void> _pilihSumberFoto() async {
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      backgroundColor: AppColors.card(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+  Widget _buildKategoriOptionCard(BuildContext sheetContext, String kategori) {
+    final isSelected = _kategori == kategori;
+    final iconData = kategori == 'Pelanggaran Administrasi'
+        ? Icons.admin_panel_settings_rounded
+        : Icons.engineering_rounded;
+
+    return GlassOptionCard(
+      isSelected: isSelected,
+      accentColor: accent,
+      onTap: () => Navigator.pop(sheetContext, kategori),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: isSelected ? accent : navy.withValues(alpha: 0.85),
+            child: Icon(
+              iconData,
+              color: Colors.white,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              kategori,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: labelDark,
+              ),
+            ),
+          ),
+          if (isSelected)
+            const Icon(
+              Icons.check_circle_rounded,
+              color: accent,
+              size: 24,
+            ),
+        ],
       ),
-      builder: (context) {
-        return SafeArea(
+    );
+  }
+
+  Future<void> _pilihSumberFoto() async {
+    final source = await showGlassModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) {
+        return GlassBottomSheetSurface(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.divider(context),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
+              const GlassSheetDragHandle(margin: EdgeInsets.only(bottom: 8)),
               ListTile(
                 leading: const Icon(Icons.photo_camera_outlined, color: accent),
                 title: Text('Ambil foto dengan kamera',
                     style: TextStyle(fontSize: 13.5, color: labelDark)),
-                onTap: () => Navigator.pop(context, ImageSource.camera),
+                onTap: () => Navigator.pop(ctx, ImageSource.camera),
               ),
               ListTile(
                 leading:
                     const Icon(Icons.photo_library_outlined, color: accent),
                 title: Text('Pilih dari galeri',
                     style: TextStyle(fontSize: 13.5, color: labelDark)),
-                onTap: () => Navigator.pop(context, ImageSource.gallery),
+                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
-              const SizedBox(height: 8),
             ],
           ),
         );
@@ -301,6 +250,17 @@ class _PengaduanPegawaiScreenState extends State<PengaduanPegawaiScreen> {
       );
       return;
     }
+
+    final setuju = await showKonfirmasiDialog(
+      context: context,
+      judul: 'Konfirmasi Kirim Pengaduan',
+      pesan:
+          'Apakah Anda yakin ingin mengirim pengaduan ini terhadap ${_selectedPelaku!.name} (${_kategori!})?',
+      labelKonfirmasi: 'Ya, Kirim',
+      warnaKonfirmasi: red,
+      iconHeader: Icons.send_rounded,
+    );
+    if (!setuju || !mounted) return;
 
     setState(() => _isSubmitting = true);
 
@@ -510,10 +470,6 @@ class _PengaduanPegawaiScreenState extends State<PengaduanPegawaiScreen> {
                   _buildFieldLabel('Kategori'),
                   const SizedBox(height: 8),
                   _buildKategoriField(),
-                  if (_kategori != null) ...[
-                    const SizedBox(height: 10),
-                    _buildKategoriNoteBox(_kategori!),
-                  ],
                   const SizedBox(height: 18),
                   _buildFieldLabel('Judul Singkat'),
                   const SizedBox(height: 8),
@@ -675,38 +631,9 @@ class _PengaduanPegawaiScreenState extends State<PengaduanPegawaiScreen> {
                 ),
               ),
             ),
-            Icon(Icons.keyboard_arrow_down_rounded,
-                color: hintGrey, size: 20),
+            Icon(Icons.keyboard_arrow_down_rounded, color: hintGrey, size: 20),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildKategoriNoteBox(String kategori) {
-    final note = _kategoriNotes[kategori];
-    if (note == null) return const SizedBox.shrink();
-    return GlassSurface(
-      width: double.infinity,
-      borderRadius: 14,
-      tintColor: accent,
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.info_outline_rounded, size: 16, color: accent),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              note,
-              style: TextStyle(
-                fontSize: 11.5,
-                height: 1.4,
-                color: labelDark,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

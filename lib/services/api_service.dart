@@ -10,44 +10,36 @@ import 'onesignal_service.dart';
 
 class ApiService {
   static const String _envApiHost = String.fromEnvironment('API_HOST');
-  static const String _prefHostOverrideKey = 'api_host_override';
+  static const String _defaultProductionHost =
+      'https://simpeg.pdamindramayu.co.id';
   static const String _secureTokenKey = 'auth_token';
   static const String _prefHasSecureTokenKey = 'has_secure_auth_token';
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
   );
-  static String? _runtimeHostOverride;
   static String? _cachedAuthToken;
 
-  /// Dynamic Host URL per platform:
-  /// - Bisa di-override saat build/run via `--dart-define=API_HOST=http://...`
-  /// - Web / Windows / macOS / iOS: http://127.0.0.1:8000/api/v1
-  /// - Android Emulator: http://10.0.2.2:8000/api/v1
-  /// - HP Android fisik via `adb reverse tcp:8000 tcp:8000`: http://127.0.0.1:8000/api/v1
+  /// Dynamic Host URL:
+  /// - Default (Debug & Release): https://simpeg.pdamindramayu.co.id/api/v1
+  /// - Override manual saat build/run via `--dart-define=API_HOST=http://...`
   static String get baseUrl => '$rootHost/api/v1';
 
   /// Host dasar server (tanpa /api/v1) untuk memuat asset & file storage
-  static String get rootHost {
-    final envHost = _envApiHost.trim().replaceAll(RegExp(r'/+$'), '');
-    if (envHost.isNotEmpty) {
-      return envHost;
-    }
-    if (_runtimeHostOverride != null && _runtimeHostOverride!.isNotEmpty) {
-      return _runtimeHostOverride!;
-    }
-    if (kIsWeb) {
-      return 'http://127.0.0.1:8000';
-    } else if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8000';
-    } else {
-      return 'http://127.0.0.1:8000';
-    }
+  static String get rootHost => resolveRootHost(envHost: _envApiHost);
+
+  /// Menentukan host aktif berdasarkan `--dart-define=API_HOST` (default: production).
+  @visibleForTesting
+  static String resolveRootHost({required String envHost}) {
+    final normalizedEnv = envHost.trim().replaceAll(RegExp(r'/+$'), '');
+    return normalizedEnv.isNotEmpty ? normalizedEnv : _defaultProductionHost;
   }
 
-  /// Menyesuaikan URL gambar/lampiran agar valid di seluruh platform (Web, Android, iOS, Windows)
-  static String? resolveUrl(String? rawUrl) {
+  /// Menyesuaikan URL gambar/lampiran agar valid di seluruh platform dan memakai HTTPS pada server production.
+  static String? resolveUrl(String? rawUrl, {String? hostOverride}) {
     if (rawUrl == null || rawUrl.trim().isEmpty) return null;
     var trimmed = rawUrl.trim();
+    final activeHost =
+        (hostOverride ?? rootHost).trim().replaceAll(RegExp(r'/+$'), '');
 
     if (trimmed.startsWith('data:')) {
       return trimmed;
@@ -61,20 +53,40 @@ class ApiService {
       trimmed = trimmed.replaceFirst('/storage/', '/api/v1/storage/');
     } else if (trimmed.startsWith('storage/')) {
       trimmed = '/api/v1/$trimmed';
+    } else if (trimmed.startsWith('uploads/')) {
+      trimmed = '/$trimmed';
     }
 
-    // Android host resolution: mapping 127.0.0.1 / localhost ke rootHost aktif
-    if (defaultTargetPlatform == TargetPlatform.android && !kIsWeb) {
+    final activeUri = Uri.tryParse(activeHost);
+    final activeIsRemote = activeHost.isNotEmpty &&
+        !activeHost.contains('127.0.0.1') &&
+        !activeHost.contains('localhost');
+
+    // Mapping 127.0.0.1 / localhost ke host aktif (Android lokal maupun release production)
+    if ((defaultTargetPlatform == TargetPlatform.android && !kIsWeb) ||
+        activeIsRemote) {
       if (trimmed.startsWith('http://127.0.0.1:8000')) {
-        trimmed = trimmed.replaceFirst('http://127.0.0.1:8000', rootHost);
+        trimmed = trimmed.replaceFirst('http://127.0.0.1:8000', activeHost);
       } else if (trimmed.startsWith('http://localhost:8000')) {
-        trimmed = trimmed.replaceFirst('http://localhost:8000', rootHost);
+        trimmed = trimmed.replaceFirst('http://localhost:8000', activeHost);
+      }
+    }
+
+    // Upgrade skema http -> https jika host sama dengan server production HTTPS (mencegah blokir cleartext Android)
+    if (activeUri != null && activeUri.scheme == 'https') {
+      final parsed = Uri.tryParse(trimmed);
+      if (parsed != null &&
+          parsed.scheme == 'http' &&
+          parsed.host == activeUri.host) {
+        final query = parsed.hasQuery ? '?${parsed.query}' : '';
+        final fragment = parsed.hasFragment ? '#${parsed.fragment}' : '';
+        return '$activeHost${parsed.path}$query$fragment';
       }
     }
 
     // Resolusi path relatif (/storage/...) ke URL lengkap
     if (trimmed.startsWith('/')) {
-      return '$rootHost$trimmed';
+      return '$activeHost$trimmed';
     }
 
     return trimmed;
@@ -296,31 +308,44 @@ class ApiService {
     }
   }
 
-  /// 1. Login Pegawai
-  static Future<Map<String, dynamic>> login(String nik, String password) async {
-    final envHost = _envApiHost.trim().replaceAll(RegExp(r'/+$'), '');
-    String? savedOverride = _runtimeHostOverride;
-    if ((savedOverride == null || savedOverride.isEmpty) && envHost.isEmpty) {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        savedOverride = prefs.getString(_prefHostOverrideKey);
-      } catch (_) {}
-    }
+  /// Menentukan daftar host untuk proses login (default: host production di semua mode).
+  @visibleForTesting
+  static List<String> resolveLoginHosts({required String envHost}) {
+    return [resolveRootHost(envHost: envHost)];
+  }
 
-    final candidates = <String>[
-      if (envHost.isNotEmpty)
-        envHost
-      else if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
-        if (savedOverride != null &&
-            savedOverride.isNotEmpty &&
-            savedOverride != 'http://10.0.2.2:8000')
-          savedOverride,
-        'http://127.0.0.1:8000',
-        'http://10.0.2.2:8000',
-      ] else
-        rootHost,
-    ];
-    final uniqueHosts = candidates.toSet().toList();
+  /// Menyusun pesan error koneksi login yang sesuai target host (lokal vs production).
+  @visibleForTesting
+  static String buildLoginConnectionError({
+    required List<String> hosts,
+    required bool isDebug,
+    required bool isWeb,
+    required TargetPlatform platform,
+    required bool hadTimeout,
+    required bool hadConnectionError,
+  }) {
+    final usesLocalHost = hosts.any(
+      (h) => h.contains('127.0.0.1') || h.contains('10.0.2.2') || h.contains('localhost'),
+    );
+    if (isDebug && !isWeb && platform == TargetPlatform.android && usesLocalHost) {
+      return 'Server lokal tidak terjangkau dari HP (${hosts.join(', ')}). '
+          'Jalankan "adb reverse tcp:8000 tcp:8000" pada device yang aktif, '
+          'atau run dengan --dart-define=API_HOST=http://<IP_PC>:8000.';
+    }
+    if (hadTimeout && !hadConnectionError) {
+      return 'Koneksi ke server login melebihi batas waktu. Periksa koneksi jaringan Anda.';
+    }
+    return 'Gagal terhubung ke server autentikasi. Pastikan server aktif dan jaringan terhubung.';
+  }
+
+  /// 1. Login Pegawai
+  static Future<Map<String, dynamic>> login(
+    String nik,
+    String password, {
+    String? captchaToken,
+  }) async {
+    final uniqueHosts = resolveLoginHosts(envHost: _envApiHost);
+    final trimmedCaptcha = captchaToken?.trim();
 
     bool hadTimeout = false;
     bool hadConnectionError = false;
@@ -342,19 +367,14 @@ class ApiService {
                 'Accept': 'application/json',
                 'X-Device-Info': deviceInfo,
               },
-              body: jsonEncode({'nik': nik, 'password': password}),
+              body: jsonEncode({
+                'nik': nik,
+                'password': password,
+                if (trimmedCaptcha != null && trimmedCaptcha.isNotEmpty)
+                  'captcha_token': trimmedCaptcha,
+              }),
             )
             .timeout(loginTimeout);
-
-        if (!kIsWeb &&
-            defaultTargetPlatform == TargetPlatform.android &&
-            envHost.isEmpty) {
-          _runtimeHostOverride = host;
-          try {
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setString(_prefHostOverrideKey, host);
-          } catch (_) {}
-        }
 
         final decoded = jsonDecode(response.body);
         final data = decoded is Map<String, dynamic>
@@ -382,24 +402,16 @@ class ApiService {
       }
     }
 
-    if (kDebugMode &&
-        !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        envHost.isEmpty) {
-      return {
-        'success': false,
-        'message':
-            'Server lokal tidak terjangkau dari HP (${uniqueHosts.join(', ')}). '
-            'Jalankan "adb reverse tcp:8000 tcp:8000" pada device yang aktif, '
-            'atau run dengan --dart-define=API_HOST=http://<IP_PC>:8000.',
-      };
-    }
-
     return {
       'success': false,
-      'message': hadTimeout && !hadConnectionError
-          ? 'Koneksi ke server login melebihi batas waktu. Periksa koneksi jaringan Anda.'
-          : 'Gagal terhubung ke server autentikasi. Pastikan server aktif dan jaringan terhubung.',
+      'message': buildLoginConnectionError(
+        hosts: uniqueHosts,
+        isDebug: kDebugMode,
+        isWeb: kIsWeb,
+        platform: defaultTargetPlatform,
+        hadTimeout: hadTimeout,
+        hadConnectionError: hadConnectionError,
+      ),
     };
   }
 
@@ -510,14 +522,15 @@ class ApiService {
   /// Ambil data session pengguna yang tersimpan (jika ada)
   static Future<Map<String, dynamic>?> getSavedUserSession() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedHost = prefs.getString(_prefHostOverrideKey);
-    if (savedHost != null && savedHost.isNotEmpty) {
-      _runtimeHostOverride = savedHost;
-    }
     final jsonStr = prefs.getString('user_session_json');
     if (jsonStr == null || jsonStr.isEmpty) return null;
     try {
-      return jsonDecode(jsonStr) as Map<String, dynamic>;
+      final map = jsonDecode(jsonStr) as Map<String, dynamic>;
+      final rawFoto = map['fotoUrl']?.toString();
+      if (rawFoto != null && rawFoto.trim().isNotEmpty) {
+        map['fotoUrl'] = resolveUrl(rawFoto) ?? rawFoto;
+      }
+      return map;
     } catch (_) {
       return null;
     }

@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import '../models/task_model.dart';
 import '../models/pengaduan_service.dart';
 import '../theme/app_colors.dart';
+import 'glass_ui.dart';
 
 /// Modal Bottom Sheet modern untuk memilih eksekutor investigasi oleh KSPI.
 ///
@@ -22,13 +23,8 @@ Future<PegawaiOption?> showPegawaiPickerSheet({
   String title = 'Pilih Pegawai',
   bool onlyExecutors = false,
 }) {
-  return showModalBottomSheet<PegawaiOption>(
+  return showGlassModalBottomSheet<PegawaiOption>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: AppColors.card(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (ctx) => _PegawaiPickerContent(
       selectedPegawai: selectedPegawai,
       title: title,
@@ -44,17 +40,49 @@ Future<List<PegawaiOption>?> showPegawaiMultiPickerSheet({
   String title = 'Pilih Tim Eksekutor Investigasi',
   bool onlyExecutors = true,
 }) {
-  return showModalBottomSheet<List<PegawaiOption>>(
+  return showGlassModalBottomSheet<List<PegawaiOption>>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: AppColors.card(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (ctx) => _PegawaiMultiPickerContent(
       initialSelectedList: selectedPegawaiList ?? [],
       title: title,
       onlyExecutors: onlyExecutors,
+    ),
+  );
+}
+
+InputDecoration _pegawaiSearchDecoration({
+  required bool isDark,
+  required Color textSecondary,
+  required bool hasText,
+  required VoidCallback onClear,
+}) {
+  final borderColor = isDark
+      ? Colors.white.withValues(alpha: 0.14)
+      : const Color(0xFF0284C7).withValues(alpha: 0.16);
+  final border = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(14),
+    borderSide: BorderSide(color: borderColor),
+  );
+  return InputDecoration(
+    hintText: 'Cari nama, NIK, atau jabatan...',
+    hintStyle: TextStyle(fontSize: 13.5, color: textSecondary),
+    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+    suffixIcon: hasText
+        ? IconButton(
+            icon: const Icon(Icons.clear_rounded, size: 18),
+            onPressed: onClear,
+          )
+        : null,
+    filled: true,
+    fillColor: isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.white.withValues(alpha: 0.72),
+    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+    border: border,
+    enabledBorder: border,
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Color(0xFF2E86AB), width: 1.4),
     ),
   );
 }
@@ -225,52 +253,25 @@ class _PegawaiPickerContentState extends State<_PegawaiPickerContent> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textPrimary = AppColors.textPrimary(context);
     final textSecondary = AppColors.textSecondary(context);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return SafeArea(
-      child: Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.88,
-        ),
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: GlassBottomSheetSurface(
+        maxHeight: (MediaQuery.of(context).size.height - bottomInset) * 0.88,
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Handle Bar
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.grey[700] : Colors.grey[300],
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
+            const GlassSheetDragHandle(margin: EdgeInsets.only(bottom: 16)),
 
             // Header Title
-            Row(
-              children: [
-                const Icon(Icons.person_search_rounded,
-                    color: _accent, size: 24),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    widget.title,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: textPrimary,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ],
+            GlassSheetHeader(
+              icon: Icons.person_search_rounded,
+              title: widget.title,
+              accentColor: _accent,
+              onClose: () => Navigator.pop(context),
             ),
             const SizedBox(height: 14),
 
@@ -278,28 +279,14 @@ class _PegawaiPickerContentState extends State<_PegawaiPickerContent> {
             TextField(
               controller: _searchController,
               onChanged: (val) => setState(() => _searchQuery = val),
-              decoration: InputDecoration(
-                hintText: 'Cari nama, NIK, atau jabatan...',
-                hintStyle: TextStyle(fontSize: 13.5, color: textSecondary),
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: isDark
-                    ? const Color(0xFF1E2633)
-                    : const Color(0xFFF1F5F9),
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
+              decoration: _pegawaiSearchDecoration(
+                isDark: isDark,
+                textSecondary: textSecondary,
+                hasText: _searchQuery.isNotEmpty,
+                onClear: () {
+                  _searchController.clear();
+                  setState(() => _searchQuery = '');
+                },
               ),
             ),
             const SizedBox(height: 12),
@@ -376,120 +363,95 @@ class _PegawaiPickerContentState extends State<_PegawaiPickerContent> {
                           (widget.selectedPegawai?.nik.isNotEmpty == true &&
                               widget.selectedPegawai?.nik == item.nik);
 
-                      return Material(
-                        color: isSelected
-                            ? _accent.withValues(alpha: 0.12)
-                            : (isDark
-                                ? const Color(0xFF1E2638)
-                                : const Color(0xFFF8FAFC)),
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          onTap: () => Navigator.pop(context, item),
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isSelected
-                                    ? _accent
-                                    : (isDark
-                                        ? const Color(0xFF2C384E)
-                                        : const Color(0xFFE2E8F0)),
-                                width: isSelected ? 1.8 : 1,
+                      return GlassOptionCard(
+                        isSelected: isSelected,
+                        accentColor: _accent,
+                        onTap: () => Navigator.pop(context, item),
+                        child: Row(
+                          children: [
+                            // Avatar Circle
+                            CircleAvatar(
+                              radius: 22,
+                              backgroundColor: isSelected
+                                  ? _accent
+                                  : _navy.withValues(alpha: 0.85),
+                              child: Text(
+                                item.initials,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
                               ),
                             ),
-                            child: Row(
-                              children: [
-                                // Avatar Circle
-                                CircleAvatar(
-                                  radius: 22,
-                                  backgroundColor: isSelected
-                                      ? _accent
-                                      : _navy.withValues(alpha: 0.85),
-                                  child: Text(
-                                    item.initials,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
+                            const SizedBox(width: 12),
+
+                            // Detail Info (Nama, Jabatan/Divisi, NIK)
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.name,
+                                    style: TextStyle(
                                       fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: textPrimary,
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-
-                                // Detail Info (Nama, Jabatan/Divisi, NIK)
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                  const SizedBox(height: 3),
+                                  Row(
                                     children: [
-                                      Text(
-                                        item.name,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.bold,
-                                          color: textPrimary,
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _accent.withValues(alpha: 0.12),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          item.badgeLabel,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: _accent,
+                                          ),
                                         ),
                                       ),
-                                      const SizedBox(height: 3),
-                                      Row(
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: _accent.withValues(alpha: 0.12),
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              item.badgeLabel,
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: _accent,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            '• ${item.unitKerja}',
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              color: textSecondary,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 3),
+                                      const SizedBox(width: 6),
                                       Text(
-                                        'NIK: ${item.nik}',
+                                        '• ${item.unitKerja}',
                                         style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w500,
+                                          fontSize: 11.5,
                                           color: textSecondary,
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
-
-                                // Checkmark Indicator
-                                if (isSelected)
-                                  const Icon(
-                                    Icons.check_circle_rounded,
-                                    color: _accent,
-                                    size: 24,
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'NIK: ${item.nik}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                      color: textSecondary,
+                                    ),
                                   ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
+
+                            // Checkmark Indicator
+                            if (isSelected)
+                              const Icon(
+                                Icons.check_circle_rounded,
+                                color: _accent,
+                                size: 24,
+                              ),
+                          ],
                         ),
                       );
                     },
@@ -517,8 +479,16 @@ class _PegawaiPickerContentState extends State<_PegawaiPickerContent> {
             ? Colors.white
             : (isDark ? Colors.grey[300] : Colors.grey[800]),
       ),
-      backgroundColor:
-          isDark ? const Color(0xFF1E2633) : const Color(0xFFF1F5F9),
+      backgroundColor: isDark
+          ? Colors.white.withValues(alpha: 0.08)
+          : Colors.white.withValues(alpha: 0.68),
+      side: BorderSide(
+        color: isSelected
+            ? _accent
+            : (isDark
+                ? Colors.white.withValues(alpha: 0.14)
+                : const Color(0xFF0284C7).withValues(alpha: 0.16)),
+      ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
       ),
@@ -642,61 +612,26 @@ class _PegawaiMultiPickerContentState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textPrimary = AppColors.textPrimary(context);
     final textSecondary = AppColors.textSecondary(context);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return SafeArea(
-      child: Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.9,
-        ),
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: GlassBottomSheetSurface(
+        maxHeight: (MediaQuery.of(context).size.height - bottomInset) * 0.9,
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Handle Bar
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.grey[700] : Colors.grey[300],
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
+            const GlassSheetDragHandle(),
 
             // Header Title
-            Row(
-              children: [
-                const Icon(Icons.group_add_rounded, color: _accent, size: 24),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.title,
-                        style: TextStyle(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.bold,
-                          color: textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Pilih 1 atau beberapa eksekutor sekaligus',
-                        style: TextStyle(fontSize: 11.5, color: textSecondary),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ],
+            GlassSheetHeader(
+              icon: Icons.group_add_rounded,
+              title: widget.title,
+              subtitle: 'Pilih 1 atau beberapa eksekutor sekaligus',
+              accentColor: _accent,
+              onClose: () => Navigator.pop(context),
             ),
             const SizedBox(height: 12),
 
@@ -704,28 +639,14 @@ class _PegawaiMultiPickerContentState
             TextField(
               controller: _searchController,
               onChanged: (val) => setState(() => _searchQuery = val),
-              decoration: InputDecoration(
-                hintText: 'Cari nama, NIK, atau jabatan...',
-                hintStyle: TextStyle(fontSize: 13.5, color: textSecondary),
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: isDark
-                    ? const Color(0xFF1E2633)
-                    : const Color(0xFFF1F5F9),
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
+              decoration: _pegawaiSearchDecoration(
+                isDark: isDark,
+                textSecondary: textSecondary,
+                hasText: _searchQuery.isNotEmpty,
+                onClear: () {
+                  _searchController.clear();
+                  setState(() => _searchQuery = '');
+                },
               ),
             ),
             const SizedBox(height: 10),
@@ -800,126 +721,101 @@ class _PegawaiMultiPickerContentState
                           p.id == item.id ||
                           (p.nik.isNotEmpty && p.nik == item.nik));
 
-                      return Material(
-                        color: isSelected
-                            ? _accent.withValues(alpha: 0.12)
-                            : (isDark
-                                ? const Color(0xFF1E2638)
-                                : const Color(0xFFF8FAFC)),
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          onTap: () => _toggleSelection(item),
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
+                      return GlassOptionCard(
+                        isSelected: isSelected,
+                        accentColor: _accent,
+                        onTap: () => _toggleSelection(item),
+                        child: Row(
+                          children: [
+                            // Checkbox Indicator
+                            Checkbox(
+                              value: isSelected,
+                              activeColor: _accent,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(5)),
+                              onChanged: (_) => _toggleSelection(item),
                             ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isSelected
-                                    ? _accent
-                                    : (isDark
-                                        ? const Color(0xFF2C384E)
-                                        : const Color(0xFFE2E8F0)),
-                                width: isSelected ? 1.8 : 1,
+                            const SizedBox(width: 4),
+
+                            // Avatar Circle
+                            CircleAvatar(
+                              radius: 20,
+                              backgroundColor: isSelected
+                                  ? _accent
+                                  : _navy.withValues(alpha: 0.85),
+                              child: Text(
+                                item.initials,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
-                            child: Row(
-                              children: [
-                                // Checkbox Indicator
-                                Checkbox(
-                                  value: isSelected,
-                                  activeColor: _accent,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(5)),
-                                  onChanged: (_) => _toggleSelection(item),
-                                ),
-                                const SizedBox(width: 4),
+                            const SizedBox(width: 10),
 
-                                // Avatar Circle
-                                CircleAvatar(
-                                  radius: 20,
-                                  backgroundColor: isSelected
-                                      ? _accent
-                                      : _navy.withValues(alpha: 0.85),
-                                  child: Text(
-                                    item.initials,
-                                    style: const TextStyle(
-                                      color: Colors.white,
+                            // Detail Info (Nama, Jabatan/Divisi, NIK)
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.name,
+                                    style: TextStyle(
+                                      fontSize: 14,
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 13,
+                                      color: textPrimary,
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 10),
-
-                                // Detail Info (Nama, Jabatan/Divisi, NIK)
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                  const SizedBox(height: 3),
+                                  Row(
                                     children: [
-                                      Text(
-                                        item.name,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.bold,
-                                          color: textPrimary,
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _accent.withValues(alpha: 0.12),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          item.badgeLabel,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: _accent,
+                                          ),
                                         ),
                                       ),
-                                      const SizedBox(height: 3),
-                                      Row(
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: _accent.withValues(alpha: 0.12),
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              item.badgeLabel,
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: _accent,
-                                              ),
-                                            ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          '• ${item.unitKerja}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: textSecondary,
                                           ),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                            child: Text(
-                                              '• ${item.unitKerja}',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 11.5,
-                                                color: textSecondary,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'NIK: ${item.nik}',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w500,
-                                          color: textSecondary,
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'NIK: ${item.nik}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                      color: textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       );
                     },
@@ -978,8 +874,16 @@ class _PegawaiMultiPickerContentState
             ? Colors.white
             : (isDark ? Colors.grey[300] : Colors.grey[800]),
       ),
-      backgroundColor:
-          isDark ? const Color(0xFF1E2633) : const Color(0xFFF1F5F9),
+      backgroundColor: isDark
+          ? Colors.white.withValues(alpha: 0.08)
+          : Colors.white.withValues(alpha: 0.68),
+      side: BorderSide(
+        color: isSelected
+            ? _accent
+            : (isDark
+                ? Colors.white.withValues(alpha: 0.14)
+                : const Color(0xFF0284C7).withValues(alpha: 0.16)),
+      ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
       ),
@@ -1001,13 +905,8 @@ Future<PegawaiOption?> showPegawaiTersangkaPickerSheet({
   String? currentUserNik,
   String title = 'Pilih Pegawai yang Diadukan',
 }) {
-  return showModalBottomSheet<PegawaiOption>(
+  return showGlassModalBottomSheet<PegawaiOption>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: AppColors.card(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (ctx) => _PegawaiTersangkaPickerContent(
       selectedPegawai: selectedPegawai,
       currentUserNik: currentUserNik,
@@ -1129,78 +1028,37 @@ class _PegawaiTersangkaPickerContentState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textPrimary = AppColors.textPrimary(context);
     final textSecondary = AppColors.textSecondary(context);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return SafeArea(
-      child: Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.88,
-        ),
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: GlassBottomSheetSurface(
+        maxHeight: (MediaQuery.of(context).size.height - bottomInset) * 0.88,
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.grey[700] : Colors.grey[300],
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const Icon(Icons.person_search_rounded, color: _accent, size: 24),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(widget.title,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: textPrimary,
-                          )),
-                      Text('Cari dari seluruh data pegawai',
-                          style: TextStyle(fontSize: 11.5, color: textSecondary)),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ],
+            const GlassSheetDragHandle(margin: EdgeInsets.only(bottom: 16)),
+            GlassSheetHeader(
+              icon: Icons.person_search_rounded,
+              title: widget.title,
+              subtitle: 'Cari dari seluruh data pegawai',
+              accentColor: _accent,
+              onClose: () => Navigator.pop(context),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _searchController,
               onChanged: _onSearchChanged,
-              decoration: InputDecoration(
-                hintText: 'Cari nama, NIK, atau jabatan...',
-                hintStyle: TextStyle(fontSize: 13.5, color: textSecondary),
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                          _onSearchChanged('');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: isDark ? const Color(0xFF1E2633) : const Color(0xFFF1F5F9),
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
+              decoration: _pegawaiSearchDecoration(
+                isDark: isDark,
+                textSecondary: textSecondary,
+                hasText: _searchController.text.isNotEmpty,
+                onClear: () {
+                  _searchController.clear();
+                  _onSearchChanged('');
+                },
               ),
             ),
             const SizedBox(height: 14),
@@ -1213,7 +1071,7 @@ class _PegawaiTersangkaPickerContentState
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(Icons.person_off_rounded,
-                                  size: 48, color: textSecondary.withOpacity(0.5)),
+                                  size: 48, color: textSecondary.withValues(alpha: 0.5)),
                               const SizedBox(height: 10),
                               Text('Pegawai tidak ditemukan',
                                   style: TextStyle(
@@ -1230,65 +1088,56 @@ class _PegawaiTersangkaPickerContentState
                           itemBuilder: (context, index) {
                             final item = _results[index];
                             final isSelected = widget.selectedPegawai?.nik == item.nik;
-                            return Material(
-                              color: isSelected
-                                  ? _accent.withOpacity(0.12)
-                                  : (isDark ? const Color(0xFF1E2638) : const Color(0xFFF8FAFC)),
-                              borderRadius: BorderRadius.circular(14),
-                              child: InkWell(
-                                onTap: () => Navigator.pop(context, item),
-                                borderRadius: BorderRadius.circular(14),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? _accent
-                                          : (isDark ? const Color(0xFF2C384E) : const Color(0xFFE2E8F0)),
-                                      width: isSelected ? 1.8 : 1,
+                            return GlassOptionCard(
+                              isSelected: isSelected,
+                              accentColor: _accent,
+                              onTap: () => Navigator.pop(context, item),
+                              child: Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 22,
+                                    backgroundColor: isSelected
+                                        ? _accent
+                                        : _navy.withValues(alpha: 0.85),
+                                    child: Text(item.initials,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                        )),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(item.name,
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: textPrimary,
+                                            )),
+                                        const SizedBox(height: 3),
+                                        Text(item.jabatan,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: textSecondary)),
+                                        const SizedBox(height: 2),
+                                        Text('NIK: ${item.nik} - ${item.unitKerja}',
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                color: textSecondary.withValues(
+                                                    alpha: 0.8))),
+                                      ],
                                     ),
                                   ),
-                                  child: Row(
-                                    children: [
-                                      CircleAvatar(
-                                        radius: 22,
-                                        backgroundColor: isSelected ? _accent : _navy.withOpacity(0.85),
-                                        child: Text(item.initials,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 14,
-                                            )),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(item.name,
-                                                style: TextStyle(
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: textPrimary,
-                                                )),
-                                            const SizedBox(height: 3),
-                                            Text(item.jabatan,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(fontSize: 12, color: textSecondary)),
-                                            const SizedBox(height: 2),
-                                            Text('NIK: ${item.nik} - ${item.unitKerja}',
-                                                style: TextStyle(
-                                                    fontSize: 11, color: textSecondary.withOpacity(0.8))),
-                                          ],
-                                        ),
-                                      ),
-                                      if (isSelected)
-                                        const Icon(Icons.check_circle_rounded, color: _accent, size: 24),
-                                    ],
-                                  ),
-                                ),
+                                  if (isSelected)
+                                    const Icon(Icons.check_circle_rounded,
+                                        color: _accent, size: 24),
+                                ],
                               ),
                             );
                           },

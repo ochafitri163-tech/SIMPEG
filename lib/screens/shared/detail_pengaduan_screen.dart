@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import '../../models/pengaduan_model.dart';
 import '../../models/pengaduan_service.dart';
@@ -5,6 +7,7 @@ import '../../models/sk_sanksi_service.dart';
 import '../../models/task_model.dart';
 import '../../models/user_role.dart';
 import '../../utils/lampiran_helper.dart';
+import '../../widgets/glass_ui.dart';
 import '../../widgets/media_lampiran_picker.dart';
 import '../../widgets/konfirmasi_dialog.dart';
 import '../../widgets/pegawai_picker_sheet.dart';
@@ -146,154 +149,43 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
     );
   }
 
-
-  /// Dialog form dua field (dipakai untuk hasil investigasi + rekomendasi).
-  Future<Map<String, String>?> _dialogDuaField({
-    required String judul,
-    required String label1,
-    required String label2,
-  }) async {
-    final c1 = TextEditingController();
-    final c2 = TextEditingController();
-    return showDialog<Map<String, String>>(
-      context: context,
-      builder: (context) {
-        return OnWidgetDispose(
-          onDispose: () {
-            c1.dispose();
-            c2.dispose();
-          },
-          child: AlertDialog(
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: Text(judul,
-                style:
-                    const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold)),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label1,
-                      style: const TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: c1,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(label2,
-                      style: const TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: c2,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: accent),
-                onPressed: () {
-                  if (c1.text.trim().isEmpty || c2.text.trim().isEmpty) return;
-                  Navigator.pop(context, {
-                    'field1': c1.text.trim(),
-                    'field2': c2.text.trim(),
-                  });
-                },
-                child: const Text('Kirim', style: TextStyle(color: Colors.white)),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<Eksekutor?> _dialogPilihEksekutor(
-      {required String judul,
-      List<Eksekutor> opsi = const [Eksekutor.kadiv, Eksekutor.tpdpk]}) async {
-    return showModalBottomSheet<Eksekutor>(
-      context: context,
-      backgroundColor: AppColors.card(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE0E4E9),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                child: Text(judul,
-                    style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.bold,
-                        color: navy)),
-              ),
-              for (final e in opsi)
-                ListTile(
-                  leading: const Icon(Icons.person_pin_circle_outlined,
-                      color: accent),
-                  title: Text(e.label,
-                      style: TextStyle(fontSize: 13.5, color: labelDark)),
-                  onTap: () => Navigator.pop(context, e),
-                ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF10151C)
-          : const Color(0xFFF3F6F9),
-      body: Column(
-        children: [
-          _buildHeader(context),
-          Expanded(
-            child: FutureBuilder<Pengaduan?>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final p = snapshot.data;
-                if (p == null) {
-                  return const Center(
-                      child: Text('Pengaduan tidak ditemukan.'));
-                }
-                return ListView(
+      backgroundColor:
+          isDark ? const Color(0xFF0A101B) : const Color(0xFFF3F8FD),
+      body: GlassAtmosphere(
+        child: Column(
+          children: [
+            _buildHeader(context),
+            Expanded(
+              child: FutureBuilder<Pengaduan?>(
+                future: _future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: accent),
+                    );
+                  }
+                  final p = snapshot.data;
+                  if (p == null) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: GlassSurface(
+                          enableBlur: true,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 16),
+                          child: Text(
+                            'Pengaduan tidak ditemukan.',
+                            style: TextStyle(color: labelDark, fontSize: 13),
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  return ListView(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
                   children: [
                     _buildInfoCard(p),
@@ -327,6 +219,7 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -355,26 +248,32 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
       ),
       child: Row(
         children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => Navigator.maybePop(context),
-              child: Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.14),
+                  onTap: () => Navigator.maybePop(context),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.20),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.arrow_back_rounded,
+                      color: Colors.white,
+                      size: 21,
+                    ),
                   ),
-                ),
-                child: const Icon(
-                  Icons.arrow_back_rounded,
-                  color: Colors.white,
-                  size: 21,
                 ),
               ),
             ),
@@ -437,24 +336,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
     final bool showPelapor = _tampilkanInfoPelapor(p);
     final String namaPelapor = p.anonim ? 'Anonim' : p.namaPegawai;
 
-    return Container(
+    return GlassSurface(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
+      borderRadius: 22,
+      blurSigma: 14,
+      enableBlur: true,
+      padding: EdgeInsets.zero,
+      child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.divider(context)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Container(
             height: 5,
             decoration: BoxDecoration(
@@ -481,10 +373,7 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                         horizontal: 10,
                         vertical: 7,
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceMuted(context),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                      decoration: _glassSubDecoration(context, radius: 10),
                       child: Text(
                         p.nomorPengaduan,
                         style: TextStyle(
@@ -500,9 +389,11 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                         horizontal: 11,
                         vertical: 7,
                       ),
-                      decoration: BoxDecoration(
-                        color: p.status.color.withValues(alpha: 0.11),
-                        borderRadius: BorderRadius.circular(20),
+                      decoration: _glassSubDecoration(
+                        context,
+                        tint: p.status.color,
+                        borderColor: p.status.color.withValues(alpha: 0.26),
+                        radius: 20,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -543,9 +434,11 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                     horizontal: 10,
                     vertical: 6,
                   ),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.09),
-                    borderRadius: BorderRadius.circular(10),
+                  decoration: _glassSubDecoration(
+                    context,
+                    tint: accent,
+                    borderColor: accent.withValues(alpha: 0.24),
+                    radius: 10,
                   ),
                   child: Text(
                     p.kategori,
@@ -638,6 +531,66 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
           ),
         ],
       ),
+      ),
+    );
+  }
+
+  BoxDecoration _glassSubDecoration(
+    BuildContext context, {
+    Color? tint,
+    Color? borderColor,
+    double radius = 12,
+    double borderWidth = 1.0,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color bg = tint != null
+        ? tint.withValues(alpha: isDark ? 0.16 : 0.09)
+        : (isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : Colors.white.withValues(alpha: 0.58));
+    final Color border = borderColor ??
+        (tint != null
+            ? tint.withValues(alpha: isDark ? 0.30 : 0.22)
+            : (isDark
+                ? Colors.white.withValues(alpha: 0.11)
+                : Colors.white.withValues(alpha: 0.85)));
+    return BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: border, width: borderWidth),
+    );
+  }
+
+  InputDecoration _glassInputDecoration(
+    BuildContext context, {
+    String? hintText,
+    EdgeInsetsGeometry? contentPadding,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderSide = BorderSide(
+      color: isDark
+          ? Colors.white.withValues(alpha: 0.14)
+          : navy.withValues(alpha: 0.14),
+    );
+    return InputDecoration(
+      hintText: hintText,
+      filled: true,
+      fillColor: isDark
+          ? Colors.white.withValues(alpha: 0.06)
+          : Colors.white.withValues(alpha: 0.68),
+      contentPadding: contentPadding,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: borderSide,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: borderSide,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: accent, width: 1.5),
+      ),
     );
   }
 
@@ -646,25 +599,26 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
     required String label,
     required String value,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceMuted(context),
-        borderRadius: BorderRadius.circular(13),
+      decoration: _glassSubDecoration(
+        context,
+        radius: 14,
+        borderColor: isDark
+            ? Colors.white.withValues(alpha: 0.10)
+            : accent.withValues(alpha: 0.14),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 17, color: accent),
+          GlassIconBox(
+            icon: icon,
+            color: accent,
+            size: 36,
+            iconSize: 17,
+            borderRadius: 10,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -725,7 +679,7 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                 errorBuilder: (context) => Container(
                   width: 90,
                   height: 90,
-                  color: AppColors.card(context),
+                  decoration: _glassSubDecoration(context, radius: 12),
                   child: Icon(Icons.broken_image_outlined, color: hintGrey),
                 ),
               ),
@@ -775,26 +729,29 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
           final r = entry.value;
           final isLast = idx == rounds.length - 1;
           final isPk = r.jenisTahap == 'peninjauan_kembali';
+          final isDark = Theme.of(context).brightness == Brightness.dark;
           final badgeBg = isPk
-              ? const Color(0xFFFFF7ED)
-              : const Color(0xFFF1F5F9);
+              ? (isDark
+                  ? const Color(0xFFF59E0B).withValues(alpha: 0.16)
+                  : const Color(0xFFFFF7ED))
+              : (isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.white.withValues(alpha: 0.65));
           final badgeFg = isPk
-              ? const Color(0xFFC2410C)
+              ? (isDark ? const Color(0xFFFCD34D) : const Color(0xFFC2410C))
               : AppColors.textSecondary(context);
 
-          return Container(
+          return GlassSurface(
             width: double.infinity,
             margin: EdgeInsets.only(bottom: isLast ? 0 : 12),
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.card(context),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isPk
-                    ? const Color(0xFFFED7AA)
-                    : AppColors.divider(context),
-              ),
-            ),
+            borderRadius: 16,
+            blurSigma: 12,
+            enableBlur: true,
+            tintColor: isPk ? const Color(0xFFF59E0B) : null,
+            borderColor: isPk
+                ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
+                : null,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -834,13 +791,13 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: r.isTerbukti
-                          ? red.withOpacity(0.08)
-                          : const Color(0xFF0284C7).withOpacity(0.08),
+                          ? red.withValues(alpha: 0.08)
+                          : const Color(0xFF0284C7).withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: r.isTerbukti
-                            ? red.withOpacity(0.3)
-                            : const Color(0xFF0284C7).withOpacity(0.3),
+                            ? red.withValues(alpha: 0.3)
+                            : const Color(0xFF0284C7).withValues(alpha: 0.3),
                       ),
                     ),
                     child: Column(
@@ -880,16 +837,20 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
                     margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFBFDBFE)),
+                    decoration: _glassSubDecoration(
+                      context,
+                      tint: const Color(0xFF0284C7),
+                      borderColor:
+                          const Color(0xFF0284C7).withValues(alpha: 0.28),
+                      radius: 10,
                     ),
                     child: Text(
                       'Instruksi Peninjauan Kembali (Dirut): ${r.catatanPeninjauanKembali!.trim()}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
-                        color: Color(0xFF1D4ED8),
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF93C5FD)
+                            : const Color(0xFF1D4ED8),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -983,21 +944,14 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
       children: [
         _buildSectionTitle('Surat Putusan Sanksi SDM'),
         const SizedBox(height: 8),
-        Container(
+        GlassSurface(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.card(context),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF0284C7).withOpacity(0.35)),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0284C7).withOpacity(0.06),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
+          borderRadius: 18,
+          blurSigma: 12,
+          enableBlur: true,
+          tintColor: const Color(0xFF0284C7),
+          borderColor: const Color(0xFF0284C7).withValues(alpha: 0.32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1006,7 +960,7 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7).withOpacity(0.12),
+                      color: const Color(0xFF0284C7).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Row(
@@ -1056,9 +1010,9 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: red.withOpacity(0.08),
+                    color: red.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: red.withOpacity(0.2)),
+                    border: Border.all(color: red.withValues(alpha: 0.2)),
                   ),
                   child: Text(
                     sanksi,
@@ -1139,14 +1093,16 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
             children: [
               for (int i = 0; i < urls.length; i++)
                 InkWell(
+                  borderRadius: BorderRadius.circular(10),
                   onTap: () => _bukaUrl(urls[i]),
                   child: Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: accent.withValues(alpha: 0.3)),
+                    decoration: _glassSubDecoration(
+                      context,
+                      tint: accent,
+                      borderColor: accent.withValues(alpha: 0.3),
+                      radius: 10,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1176,35 +1132,28 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
   /// Kartu info pelaku/pihak yang diadukan (Nama, NIK, Jabatan) — selalu
   /// ditampilkan mencolok di bagian atas, terlihat oleh semua role.
   Widget _buildPelakuCard(Pengaduan p) {
-    return Container(
+    return GlassSurface(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: red.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: red.withValues(alpha: 0.22)),
-      ),
+      borderRadius: 18,
+      blurSigma: 12,
+      enableBlur: true,
+      tintColor: red,
+      borderColor: red.withValues(alpha: 0.28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: red.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.report_gmailerrorred_rounded,
-                  size: 18,
-                  color: red,
-                ),
+              GlassIconBox(
+                icon: Icons.report_gmailerrorred_rounded,
+                color: red,
+                size: 36,
+                iconSize: 18,
+                borderRadius: 10,
               ),
-              const SizedBox(width: 10),
-              const Expanded(
+              SizedBox(width: 10),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1295,22 +1244,15 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
           children: [
             _buildSectionTitle('SK Sanksi Terbit'),
             const SizedBox(height: 8),
-            ...list.map((sk) => Container(
+            ...list.map((sk) => GlassSurface(
                   width: double.infinity,
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.card(context),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: green.withValues(alpha: 0.35)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
+                  borderRadius: 18,
+                  blurSigma: 12,
+                  enableBlur: true,
+                  tintColor: green,
+                  borderColor: green.withValues(alpha: 0.32),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1464,11 +1406,7 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceMuted(context),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.divider(context)),
-                      ),
+                      decoration: _glassSubDecoration(context, radius: 10),
                       child: Row(
                         children: [
                           Icon(
@@ -1534,34 +1472,23 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
 
   Widget _buildTimeline(Pengaduan p) {
     if (p.riwayatStatus.isEmpty) {
-      return Container(
+      return GlassSurface(
         width: double.infinity,
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.card(context),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.divider(context)),
-        ),
+        borderRadius: 18,
+        blurSigma: 12,
+        enableBlur: true,
         child: Text(
           'Belum ada riwayat.',
           style: TextStyle(fontSize: 12.5, color: hintGrey),
         ),
       );
     }
-    return Container(
+    return GlassSurface(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.divider(context)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      borderRadius: 20,
+      blurSigma: 12,
+      enableBlur: true,
       child: Column(
         children: [
           for (int i = 0; i < p.riwayatStatus.length; i++)
@@ -1767,6 +1694,7 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
       if (p.status == PengaduanStatus.menungguDirutTahap1) {
         panel = _panelTerimaTolak(
           judul: 'Persetujuan Tahap 1 — Layak Diinvestigasi?',
+          nomorPengaduan: p.nomorPengaduan,
           onTerima: () => _jalankan(
             () => PengaduanService.dirutTahap1Aksi(
               pengaduanId: p.supabaseId!,
@@ -1818,14 +1746,14 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
 
     if (panel == null) return const SizedBox.shrink();
 
-    return Container(
+    return GlassSurface(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: accent.withValues(alpha: 0.2)),
-      ),
+      borderRadius: 18,
+      blurSigma: 12,
+      enableBlur: true,
+      tintColor: accent,
+      borderColor: accent.withValues(alpha: 0.24),
       child: panel,
     );
   }
@@ -1942,10 +1870,10 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
           width: double.infinity,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: (isTerbukti ? red : const Color(0xFF0284C7)).withOpacity(0.08),
+            color: (isTerbukti ? red : const Color(0xFF0284C7)).withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: (isTerbukti ? red : const Color(0xFF0284C7)).withOpacity(0.3),
+              color: (isTerbukti ? red : const Color(0xFF0284C7)).withValues(alpha: 0.3),
             ),
           ),
           child: Text(
@@ -1978,6 +1906,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                                 'Jelaskan poin yang perlu diinvestigasi ulang oleh KSPI/Eksekutor...',
                           );
                           if (!res.isConfirmed) return;
+                          if (!mounted) return;
+                          final setuju = await showKonfirmasiDialog(
+                            context: context,
+                            judul: 'Konfirmasi Peninjauan Kembali',
+                            pesan:
+                                'Apakah Anda yakin ingin mengembalikan pengaduan No. ${p.nomorPengaduan} ini ke KSPI untuk peninjauan kembali?',
+                            labelKonfirmasi: 'Ya, Tinjau Kembali',
+                            warnaKonfirmasi: const Color(0xFF0284C7),
+                            iconHeader: Icons.replay_rounded,
+                          );
+                          if (!setuju) return;
                           await _jalankan(
                             () => PengaduanService.direksiTahap2PeninjauanKembali(
                               pengaduanId: p.supabaseId!,
@@ -2006,7 +1945,18 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                 child: ElevatedButton.icon(
                   onPressed: _isProcessing
                       ? null
-                      : () => _jalankan(
+                      : () async {
+                          final setuju = await showKonfirmasiDialog(
+                            context: context,
+                            judul: 'Konfirmasi Terima Hasil',
+                            pesan:
+                                'Apakah Anda yakin menerima hasil investigasi pengaduan No. ${p.nomorPengaduan} ini?',
+                            labelKonfirmasi: 'Ya, Terima',
+                            warnaKonfirmasi: green,
+                            iconHeader: Icons.check_circle_outline,
+                          );
+                          if (!setuju) return;
+                          await _jalankan(
                             () => PengaduanService.direksiTahap2Aksi(
                               pengaduanId: p.supabaseId!,
                               oleh: oleh,
@@ -2016,7 +1966,8 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                             sukses: isTerbukti
                                 ? 'Hasil diterima & diteruskan ke SDM.'
                                 : 'Hasil diterima & pengaduan diarsipkan.',
-                          ),
+                          );
+                        },
                   icon: const Icon(Icons.check_rounded, size: 18),
                   label: const Text('Terima Hasil'),
                   style: ElevatedButton.styleFrom(
@@ -2054,12 +2005,13 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: red.withOpacity(0.06),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: red.withOpacity(0.2)),
+          decoration: _glassSubDecoration(
+            context,
+            tint: red,
+            borderColor: red.withValues(alpha: 0.24),
+            radius: 12,
           ),
-          child: Text(
+          child: const Text(
             'Pengaduan ini telah terbukti bersalah berdasarkan investigasi dan disetujui Direktur Utama. Bagian SDM berwenang menetapkan Surat Putusan Sanksi resmi.',
             style: TextStyle(
               fontSize: 11.5,
@@ -2076,9 +2028,9 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
         const SizedBox(height: 6),
         TextField(
           controller: _nomorSuratController,
-          decoration: InputDecoration(
+          decoration: _glassInputDecoration(
+            context,
             hintText: 'Contoh: SP/SDM/2026/014',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           ),
@@ -2089,15 +2041,15 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                 fontSize: 12, fontWeight: FontWeight.w600, color: labelDark)),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
-          value: _selectedJenisSanksi,
+          initialValue: _selectedJenisSanksi,
           items: listJenisSanksi
               .map((s) => DropdownMenuItem(value: s, child: Text(s)))
               .toList(),
           onChanged: (val) {
             if (val != null) setState(() => _selectedJenisSanksi = val);
           },
-          decoration: InputDecoration(
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          decoration: _glassInputDecoration(
+            context,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           ),
@@ -2110,9 +2062,9 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
         TextField(
           controller: _catatanSdmController,
           maxLines: 3,
-          decoration: InputDecoration(
+          decoration: _glassInputDecoration(
+            context,
             hintText: 'Uraikan isi sanksi atau dasar pertimbangan putusan...',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
         ),
         const SizedBox(height: 14),
@@ -2138,6 +2090,16 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                       _showSnack('Nomor Surat Putusan wajib diisi.', red);
                       return;
                     }
+                    final setuju = await showKonfirmasiDialog(
+                      context: context,
+                      judul: 'Konfirmasi Putusan Sanksi',
+                      pesan:
+                          'Apakah Anda yakin menetapkan sanksi ($_selectedJenisSanksi) dengan nomor surat $nomor dan menyelesaikan pengaduan No. ${p.nomorPengaduan}?',
+                      labelKonfirmasi: 'Ya, Tetapkan',
+                      warnaKonfirmasi: green,
+                      iconHeader: Icons.assignment_turned_in_rounded,
+                    );
+                    if (!setuju) return;
                     final file = _putusanMedia.dokumen.isNotEmpty
                         ? _putusanMedia.dokumen.first
                         : (_putusanMedia.foto.isNotEmpty
@@ -2224,19 +2186,20 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
         ),
         const SizedBox(height: 12),
         for (final item in listOfficial) ...[
-          Container(
+          GlassSurface(
             margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(
-              color: AppColors.card(context),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                  color: const Color(0xFF0284C7).withOpacity(0.25)),
-            ),
+            padding: EdgeInsets.zero,
+            borderRadius: 14,
+            blurSigma: 8,
+            tintColor: const Color(0xFF0284C7),
+            borderColor: const Color(0xFF0284C7).withValues(alpha: 0.25),
             child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: const Color(0xFF0284C7).withOpacity(0.12),
-                child: const Icon(Icons.person_rounded,
-                    color: Color(0xFF0284C7), size: 20),
+              leading: const GlassIconBox(
+                icon: Icons.person_rounded,
+                color: Color(0xFF0284C7),
+                size: 40,
+                iconSize: 20,
+                borderRadius: 12,
               ),
               title: Text(
                 item['nama']!,
@@ -2257,6 +2220,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                           judul: 'Catatan Penugasan Investigasi (Opsional)',
                           hint: 'Instruksi khusus kepada ${item['nama']}...',
                         );
+                        if (!catatan.isConfirmed || !mounted) return;
+                        final setuju = await showKonfirmasiDialog(
+                          context: context,
+                          judul: 'Konfirmasi Penugasan Eksekutor',
+                          pesan:
+                              'Apakah Anda yakin ingin menugaskan ${item['nama']} sebagai eksekutor investigasi pengaduan No. ${p.nomorPengaduan}?',
+                          labelKonfirmasi: 'Ya, Tugaskan',
+                          warnaKonfirmasi: const Color(0xFF0284C7),
+                          iconHeader: Icons.person_add_alt_1_rounded,
+                        );
+                        if (!setuju) return;
                         await _jalankan(
                           () => PengaduanService.reviewDanPilihEksekutor(
                             pengaduanId: p.supabaseId!,
@@ -2310,6 +2284,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                       judul: 'Catatan Penugasan Investigasi (Opsional)',
                       hint: 'Instruksi khusus kepada ${picked.name}...',
                     );
+                    if (!catatan.isConfirmed || !mounted) return;
+                    final setuju = await showKonfirmasiDialog(
+                      context: context,
+                      judul: 'Konfirmasi Penugasan Eksekutor',
+                      pesan:
+                          'Apakah Anda yakin ingin menugaskan ${picked.name} sebagai eksekutor investigasi pengaduan No. ${p.nomorPengaduan}?',
+                      labelKonfirmasi: 'Ya, Tugaskan',
+                      warnaKonfirmasi: const Color(0xFF0284C7),
+                      iconHeader: Icons.person_add_alt_1_rounded,
+                    );
+                    if (!setuju) return;
                     await _jalankan(
                       () => PengaduanService.reviewDanPilihEksekutor(
                         pengaduanId: p.supabaseId!,
@@ -2364,17 +2349,14 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                  decoration: BoxDecoration(
-                    color: _kesimpulanInvestigasi == 'terbukti'
-                        ? red.withOpacity(0.08)
-                        : AppColors.card(context),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _kesimpulanInvestigasi == 'terbukti'
-                          ? red
-                          : AppColors.divider(context),
-                      width: _kesimpulanInvestigasi == 'terbukti' ? 1.8 : 1,
-                    ),
+                  decoration: _glassSubDecoration(
+                    context,
+                    tint: _kesimpulanInvestigasi == 'terbukti' ? red : null,
+                    borderColor:
+                        _kesimpulanInvestigasi == 'terbukti' ? red : null,
+                    radius: 12,
+                    borderWidth:
+                        _kesimpulanInvestigasi == 'terbukti' ? 1.8 : 1.0,
                   ),
                   child: Center(
                     child: Text(
@@ -2403,18 +2385,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                  decoration: BoxDecoration(
-                    color: _kesimpulanInvestigasi == 'tidak_terbukti'
-                        ? const Color(0xFF0284C7).withOpacity(0.08)
-                        : AppColors.card(context),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _kesimpulanInvestigasi == 'tidak_terbukti'
-                          ? const Color(0xFF0284C7)
-                          : AppColors.divider(context),
-                      width:
-                          _kesimpulanInvestigasi == 'tidak_terbukti' ? 1.8 : 1,
-                    ),
+                  decoration: _glassSubDecoration(
+                    context,
+                    tint: _kesimpulanInvestigasi == 'tidak_terbukti'
+                        ? const Color(0xFF0284C7)
+                        : null,
+                    borderColor: _kesimpulanInvestigasi == 'tidak_terbukti'
+                        ? const Color(0xFF0284C7)
+                        : null,
+                    radius: 12,
+                    borderWidth:
+                        _kesimpulanInvestigasi == 'tidak_terbukti' ? 1.8 : 1.0,
                   ),
                   child: Center(
                     child: Text(
@@ -2441,9 +2422,9 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
         TextField(
           controller: _hasilController,
           maxLines: 3,
-          decoration: InputDecoration(
+          decoration: _glassInputDecoration(
+            context,
             hintText: 'Uraikan hasil investigasi dan temuan fakta di lapangan...',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
         ),
         const SizedBox(height: 14),
@@ -2474,10 +2455,10 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
         TextField(
           controller: _rekomendasiController,
           maxLines: 4,
-          decoration: InputDecoration(
+          decoration: _glassInputDecoration(
+            context,
             hintText:
                 'Ketik surat rekomendasi atau gunakan tombol template di atas...',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
         ),
         const SizedBox(height: 14),
@@ -2506,14 +2487,14 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE74C3C).withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                  color: const Color(0xFFE74C3C).withValues(alpha: 0.4)),
+            decoration: _glassSubDecoration(
+              context,
+              tint: const Color(0xFFE74C3C),
+              borderColor: const Color(0xFFE74C3C).withValues(alpha: 0.4),
+              radius: 10,
             ),
-            child: Row(
-              children: const [
+            child: const Row(
+              children: [
                 Icon(Icons.warning_amber_rounded,
                     color: Color(0xFFE74C3C), size: 18),
                 SizedBox(width: 8),
@@ -2562,6 +2543,16 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                           red);
                       return;
                     }
+                    final setuju = await showKonfirmasiDialog(
+                      context: context,
+                      judul: 'Konfirmasi Kirim Hasil Investigasi',
+                      pesan:
+                          'Apakah Anda yakin ingin mengirim hasil investigasi (Kesimpulan: ${_kesimpulanInvestigasi == "terbukti" ? "TERBUKTI" : "TIDAK TERBUKTI"}) pengaduan No. ${p.nomorPengaduan} ini ke Direktur Utama?',
+                      labelKonfirmasi: 'Ya, Kirim ke Dirut',
+                      warnaKonfirmasi: const Color(0xFF0284C7),
+                      iconHeader: Icons.send_rounded,
+                    );
+                    if (!setuju) return;
                     await _jalankan(
                       () => PengaduanService.kirimHasilInvestigasi(
                         pengaduanId: p.supabaseId!,
@@ -2598,7 +2589,7 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
     const opsiKategori = ['Pelanggaran Administrasi', 'Pelanggaran Teknik'];
     final divisiSaya = widget.user.divisiKadiv;
     return StatefulBuilder(
-      builder: (context, setLocal) {
+      builder: (_, setLocal) {
         // Divisi Kadiv yang berwenang atas kategori yang sedang dipilih.
         final divisiKategori = divisiKadivDariKategori(kategoriPilihan);
         // True bila Kadiv mengubah jenis pelanggaran menjadi milik divisi
@@ -2656,9 +2647,12 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
           if (!setuju) return;
 
           final res = await _dialogCatatan(
-            judul: 'Alasan Pengalihan (opsional)',
-            hint: 'Mis. isi laporan menyangkut pekerjaan teknis di lapangan...',
+            judul: 'Alasan Pengalihan (Wajib)',
+            hint:
+                'Jelaskan alasan pengalihan ke ${divisiKategori?.label ?? "divisi lain"}...',
+            wajib: true,
             labelTombol: 'Alihkan',
+            warnaTombol: const Color(0xFFE67E22),
           );
           if (!res.isConfirmed) return;
           await _jalankan(
@@ -2714,10 +2708,10 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE67E22).withOpacity(0.10),
+                  color: const Color(0xFFE67E22).withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                      color: const Color(0xFFE67E22).withOpacity(0.35)),
+                      color: const Color(0xFFE67E22).withValues(alpha: 0.35)),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2814,10 +2808,10 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: (p.keputusanKadiv == Keputusan.tolak ? red : green)
-                .withOpacity(0.08),
-            borderRadius: BorderRadius.circular(10),
+          decoration: _glassSubDecoration(
+            context,
+            tint: p.keputusanKadiv == Keputusan.tolak ? red : green,
+            radius: 12,
           ),
           child: Row(
             children: [

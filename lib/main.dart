@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'screens/splash_screen.dart';
 import 'services/notification_service.dart';
@@ -10,8 +11,25 @@ import 'models/pengumuman_model.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  try {
+    await ThemeController.instance.loadSaved();
+  } catch (e) {
+    debugPrint('ThemeController load error: $e');
+  }
+
+  // Jalankan UI segera agar tidak tertahan inisialisasi plugin/jaringan.
+  runApp(const SimpegApp());
+
+  unawaited(_initBackgroundServices());
+}
+
+Future<void> _initBackgroundServices() async {
   // 1. Inisialisasi Sistem Notifikasi Lokal (Status Bar & Alarm Jam Terbit)
-  await NotificationService.instance.init();
+  try {
+    await NotificationService.instance.init();
+  } catch (e) {
+    debugPrint('NotificationService init error: $e');
+  }
 
   // 2. Inisialisasi OneSignal Push Notification Cloud
   try {
@@ -27,16 +45,12 @@ Future<void> main() async {
     debugPrint('Realtime notification init error: $e');
   }
 
-  await ThemeController.instance.loadSaved();
-
-  // 4. Sinkronkan pengumuman terjadwal agar notifikasi lokal terpasang
+  // 4. Sinkronkan pengumuman terjadwal di background agar notifikasi lokal terpasang
   try {
     await PengumumanService.sinkronkanJadwalPengumuman();
   } catch (e) {
     debugPrint('Sinkronisasi jadwal pengumuman error: $e');
   }
-
-  runApp(const SimpegApp());
 }
 
 class SimpegApp extends StatelessWidget {

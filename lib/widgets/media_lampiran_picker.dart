@@ -250,8 +250,8 @@ class _MediaLampiranPickerState extends State<MediaLampiranPicker> {
         ),
         if (_isRecording) ...[
           const SizedBox(height: 10),
-          Row(
-            children: const [
+          const Row(
+            children: [
               Icon(Icons.fiber_manual_record, size: 12, color: red),
               SizedBox(width: 6),
               Expanded(
@@ -264,8 +264,8 @@ class _MediaLampiranPickerState extends State<MediaLampiranPicker> {
         ],
         if (_uploading) ...[
           const SizedBox(height: 10),
-          Row(
-            children: const [
+          const Row(
+            children: [
               SizedBox(
                   width: 16,
                   height: 16,
@@ -361,8 +361,8 @@ class _MediaLampiranPickerState extends State<MediaLampiranPicker> {
   /// dan bisa dicek langsung, bukan cuma ringkasan angka.
   Widget _lampiranPreview() {
     if (c.isEmpty) {
-      return Row(
-        children: const [
+      return const Row(
+        children: [
           Icon(Icons.attachment_rounded, size: 15, color: hintGrey),
           SizedBox(width: 6),
           Text('Belum ada lampiran.',
@@ -552,7 +552,7 @@ class _MediaLampiranPickerState extends State<MediaLampiranPicker> {
                         fontSize: 12, fontWeight: FontWeight.w600, color: navy),
                   ),
                 ),
-                Icon(Icons.open_in_new_rounded, size: 15, color: hintGrey),
+                const Icon(Icons.open_in_new_rounded, size: 15, color: hintGrey),
                 const SizedBox(width: 10),
                 GestureDetector(
                   onTap: onHapus,

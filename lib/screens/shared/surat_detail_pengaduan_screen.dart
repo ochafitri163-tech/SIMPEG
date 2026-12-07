@@ -1,6 +1,6 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -466,6 +466,12 @@ class _SuratDetailPengaduanScreenState
   }
 
   Future<Uint8List> _buatDokumenPdf(Pengaduan p) async {
+    pw.MemoryImage? logoImage;
+    try {
+      final rawLogo = await rootBundle.load('assets/images/logo.png');
+      logoImage = pw.MemoryImage(rawLogo.buffer.asUint8List());
+    } catch (_) {}
+
     final pdf = pw.Document();
 
     const pdfNavy = PdfColor.fromInt(0xFF0D2C6E);
@@ -506,6 +512,10 @@ class _SuratDetailPengaduanScreenState
             pw.Center(
               child: pw.Column(
                 children: [
+                  if (logoImage != null) ...[
+                    pw.Image(logoImage, width: 56, height: 56),
+                    pw.SizedBox(height: 6),
+                  ],
                   pw.Text(
                     'PERUMDAM TIRTA DARMA AYU',
                     style: pw.TextStyle(
@@ -1177,16 +1187,35 @@ class _SuratDetailPengaduanScreenState
                   child: Column(
                     children: [
                       Container(
-                        width: 48,
-                        height: 48,
-                        decoration: const BoxDecoration(
-                          color: navy,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.business_rounded,
+                        width: 68,
+                        height: 68,
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
                           color: Colors.white,
-                          size: 26,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: navy.withValues(alpha: 0.14),
+                            width: 1.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: navy.withValues(alpha: 0.08),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset(
+                            'assets/images/logo.png',
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.business_rounded,
+                              color: navy,
+                              size: 28,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 10),

@@ -4,15 +4,12 @@ import '../../models/pengaduan_model.dart';
 import '../../models/pengaduan_service.dart';
 import '../../models/user_role.dart';
 import '../../widgets/role_guard.dart';
-import '../../widgets/notification_bell.dart';
-import '../shared/detail_pengaduan_screen.dart';
-import '../shared/riwayat_pengaduan_screen.dart';
-import '../shared/surat_detail_pengaduan_screen.dart';
 
 import '../../theme/app_colors.dart';
 import '../../widgets/konfirmasi_dialog.dart';
+import '../../widgets/glass_ui.dart';
 import '../../widgets/pengumuman_card.dart';
-import '../../services/theme_controller.dart';
+import '../../widgets/role_task_glass.dart';
 import '../../services/api_service.dart';
 
 enum _DirutClusterFilter {
@@ -107,37 +104,13 @@ class _DashboardDirutScreenState extends State<DashboardDirutScreen> {
 
   Future<T?> _openSheet<T>(
       Widget Function(BuildContext, void Function(void Function())) builder) {
-    return showModalBottomSheet<T>(
+    return showGlassStatefulSheet<T>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          child: Container(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(ctx).size.height * 0.88,
-            ),
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-            decoration: BoxDecoration(
-              color: AppColors.card(context),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            ),
-            child: builder(ctx, setSheetState),
-          ),
-        ),
-      ),
+      builder: builder,
     );
   }
 
-  Widget _grip() => Container(
-        width: 40,
-        height: 4,
-        margin: const EdgeInsets.only(bottom: 16),
-        decoration: BoxDecoration(
-            color: AppColors.divider(context), borderRadius: BorderRadius.circular(10)),
-      );
+  Widget _grip() => const GlassSheetDragHandle();
 
   Widget _infoBlok(String label, String value) {
     return Container(
@@ -240,13 +213,12 @@ class _DashboardDirutScreenState extends State<DashboardDirutScreen> {
                   setSheetState(() => errorAlasan = null);
                 }
               },
-              decoration: InputDecoration(
+              decoration: roleGlassInputDecoration(
+                ctx,
                 labelText: keputusan == Keputusan.tolak
                     ? 'Alasan penolakan (wajib)'
                     : 'Catatan (opsional)',
                 errorText: errorAlasan,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
             if (errorAlasan != null) ...[
@@ -255,9 +227,9 @@ class _DashboardDirutScreenState extends State<DashboardDirutScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: _red.withOpacity(0.08),
+                  color: _red.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: _red.withOpacity(0.4)),
+                  border: Border.all(color: _red.withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   children: [
@@ -380,10 +352,10 @@ class _DashboardDirutScreenState extends State<DashboardDirutScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: (isTerbukti ? _red : _accent).withOpacity(0.08),
+                color: (isTerbukti ? _red : _accent).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: (isTerbukti ? _red : _accent).withOpacity(0.3),
+                  color: (isTerbukti ? _red : _accent).withValues(alpha: 0.3),
                 ),
               ),
               child: Text(
@@ -472,13 +444,12 @@ class _DashboardDirutScreenState extends State<DashboardDirutScreen> {
                   setSheetState(() => errorCatatan = null);
                 }
               },
-              decoration: InputDecoration(
+              decoration: roleGlassInputDecoration(
+                ctx,
                 labelText: pilihan == 'peninjauan'
                     ? 'Catatan arahan tinjau ulang untuk KSPI (wajib)'
                     : 'Catatan arahan Dirut (opsional)',
                 errorText: errorCatatan,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
             if (errorCatatan != null) ...[
@@ -487,9 +458,9 @@ class _DashboardDirutScreenState extends State<DashboardDirutScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: _red.withOpacity(0.08),
+                  color: _red.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: _red.withOpacity(0.4)),
+                  border: Border.all(color: _red.withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   children: [
@@ -756,30 +727,36 @@ class _DashboardDirutScreenState extends State<DashboardDirutScreen> {
       user: widget.user,
       allowedRoles: const [UserRole.direktur],
       child: Scaffold(
-        backgroundColor: AppColors.pageBackground(context),
+        backgroundColor: roleGlassScaffoldBackground(context),
         // Header & kartu profil sekarang ikut discroll dalam satu ListView
         // (tidak lagi sticky), dan kartu profil diletakkan dalam Stack agar
         // selalu tampil di depan header biru (tidak lagi ketimpa/clip).
-        body: FutureBuilder<List<Pengaduan>>(
-          future: _menungguFuture,
-          builder: (context, snapshot) {
-            Widget content;
+        body: GlassAtmosphere(
+          child: FutureBuilder<List<Pengaduan>>(
+            future: _menungguFuture,
+            builder: (context, snapshot) {
+              Widget content;
 
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              content = const Padding(
-                padding: EdgeInsets.only(top: 80),
-                child: Center(child: CircularProgressIndicator()),
-              );
-            } else if (snapshot.hasError) {
-              content = Padding(
-                padding: const EdgeInsets.all(40),
-                child: Text(
-                  'Gagal memuat data: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textSecondary(context), fontSize: 13),
-                ),
-              );
-            } else {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                content = const Padding(
+                  padding: EdgeInsets.only(top: 80),
+                  child: Center(child: CircularProgressIndicator(color: _accent)),
+                );
+              } else if (snapshot.hasError) {
+                content = GlassSurface(
+                  width: double.infinity,
+                  enableBlur: true,
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    'Gagal memuat data: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
+                    ),
+                  ),
+                );
+              } else {
               final semua = List<Pengaduan>.from(snapshot.data ?? [])
                 ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
               final tahap1 = urutkanClusterPengaduan(
@@ -803,7 +780,6 @@ class _DashboardDirutScreenState extends State<DashboardDirutScreen> {
                       p.status == PengaduanStatus.selesai ||
                       p.status == PengaduanStatus.arsip)
                   .toList();
-              final menunggu = semua.where((p) => p.dirutPerluAksi).toList();
               final semuaTerurut =
                   urutkanClusterPengaduan(semua, (p) => p.dirutPerluAksi);
 
@@ -916,425 +892,50 @@ class _DashboardDirutScreenState extends State<DashboardDirutScreen> {
                 ),
               ),
             );
-          },
+            },
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildTopHeader(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 400;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        isSmallScreen ? 16.0 : 20.0,
-        MediaQuery.of(context).padding.top + (isSmallScreen ? 10.0 : 14.0),
-        isSmallScreen ? 12.0 : 16.0,
-        isSmallScreen ? 40.0 : 56.0,
-      ),
-      decoration: BoxDecoration(
-        color: _navy,
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: _navy.withValues(alpha: 0.2),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              if (widget.showBackButton)
-                IconButton(
-                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                  tooltip: 'Kembali',
-                  onPressed: () => Navigator.maybePop(context),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Text(
-                    'DIREKSI',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.history_rounded, color: Colors.white),
-                tooltip: 'Riwayat Pengaduan',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => RiwayatPengaduanScreen(user: widget.user),
-                  ),
-                ),
-              ),
-              ValueListenableBuilder<ThemeMode>(
-                valueListenable: ThemeController.instance.themeMode,
-                builder: (context, mode, _) {
-                  final isDark = mode == ThemeMode.dark;
-                  return IconButton(
-                    icon: Icon(
-                      isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                      color: Colors.white,
-                    ),
-                    tooltip: isDark ? 'Mode Terang' : 'Mode Gelap',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => ThemeController.instance.setDark(!isDark),
-                  );
-                },
-              ),
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-                tooltip: 'Muat ulang',
-                visualDensity: VisualDensity.compact,
-                onPressed: _refreshSemua,
-              ),
-              IconTheme(
-                data: const IconThemeData(color: Colors.white),
-                child: NotificationBell(role: UserRole.direktur, user: widget.user),
-              ),
-              IconButton(
-                icon: const Icon(Icons.logout_rounded, color: Colors.white),
-                tooltip: 'Keluar',
-                visualDensity: VisualDensity.compact,
-                onPressed: _logout,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Tugas Persetujuan Direktur',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: isSmallScreen ? 20.0 : 23.0,
-              fontWeight: FontWeight.bold,
-              letterSpacing: -0.3,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Setujui & pantau riwayat keputusan pengaduan',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: isSmallScreen ? 12.0 : 13.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildTopHeader(BuildContext context) => RoleGlassTopHeader(
+        user: widget.user,
+        notificationRole: UserRole.direktur,
+        title: 'Tugas Persetujuan Direktur',
+        subtitle: 'Setujui & pantau riwayat keputusan pengaduan',
+        roleBadge: 'DIREKSI',
+        showBackButton: widget.showBackButton,
+        onRefresh: _refreshSemua,
+        onLogout: _logout,
+      );
 
-  /// Kartu putih profil yang mengambang di atas header, meniru persis
+  /// Kartu kaca profil yang mengambang di atas header, meniru persis
   /// kartu jadwal pada dashboard pegawai (ukuran, radius, bayangan).
-  Widget _buildProfileCard(int jumlah) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 400;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: isSmallScreen ? 14.0 : 18.0,
-        vertical: isSmallScreen ? 12.0 : 16.0,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: _accent.withValues(alpha: 0.04),
-            blurRadius: 30,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: isSmallScreen ? 42.0 : 46.0,
-            height: isSmallScreen ? 42.0 : 46.0,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [_navy, _accent],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              shape: BoxShape.circle,
-              image: widget.user.fotoUrl != null
-                  ? DecorationImage(
-                      image: NetworkImage(widget.user.fotoUrl!),
-                      fit: BoxFit.cover,
-                    )
-                  : null,
-            ),
-            child: widget.user.fotoUrl != null
-                ? null
-                : Text(
-                    widget.user.initials,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: isSmallScreen ? 14.0 : 16.0,
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.user.name,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 12.5 : 14.0,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary(context),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${widget.user.role.label} · ${widget.user.jabatan}',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: _accent.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('$jumlah',
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary(context))),
-                const Text('Menunggu',
-                    style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: _accent)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildProfileCard(int jumlah) => RoleGlassProfileCard(
+        user: widget.user,
+        roleLabel: widget.user.role.label,
+        count: jumlah,
+        countLabel: 'Menunggu',
+      );
 
   Widget _buildPengaduanCard(Pengaduan p) {
     final aksi = _aksiUntuk(p);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 3))
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(p.nomorPengaduan,
-                      style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: _accent)),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                      color: p.status.color.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(8)),
-                  child: Text(p.statusTampilLabel,
-                      style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: p.status.color)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(p.judul,
-                style: const TextStyle(
-                    fontSize: 13.5, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text(
-              (p.dirutMenungguTahap2 || p.dirutMenungguTahap3)
-                  ? 'Rekomendasi: ${p.suratRekomendasi ?? '-'}'
-                  : p.deskripsi,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary(context)),
-            ),
-            if (aksi == null) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: _accent.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _accent.withValues(alpha: 0.2)),
-                ),
-                child: Text(
-                  _ringkasanKeputusanDirut(p),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: _accent,
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      final id = p.supabaseId;
-                      if (id == null) return;
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => SuratDetailPengaduanScreen(
-                            user: widget.user,
-                            pengaduanId: id,
-                            initialPengaduan: p,
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.description_outlined, size: 16),
-                    label: const Text('Surat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _navy,
-                      side: const BorderSide(color: _navy),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      final id = p.supabaseId;
-                      if (id == null) return;
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PengaduanDetailScreen(
-                              user: widget.user, pengaduanId: id),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.visibility_outlined, size: 16),
-                    label: const Text('Detail', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _navy,
-                      side: const BorderSide(color: _navy),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (aksi != null) ...[
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: aksi,
-                  icon: const Icon(Icons.gavel_rounded, size: 16),
-                  label: Text(_labelAksi(p),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _navy,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9)),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+    return RoleGlassPengaduanCard(
+      pengaduan: p,
+      user: widget.user,
+      statusLabel: p.statusTampilLabel,
+      descriptionPreview: (p.dirutMenungguTahap2 || p.dirutMenungguTahap3)
+          ? 'Rekomendasi: ${p.suratRekomendasi ?? '-'}'
+          : p.deskripsi,
+      highlightNote: aksi == null ? _ringkasanKeputusanDirut(p) : null,
+      actionLabel: _labelAksi(p),
+      actionIcon: Icons.gavel_rounded,
+      onAksi: aksi,
     );
   }
 
-  Widget _buildEmptyState(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 28),
-      alignment: Alignment.center,
-      child: Column(
-        children: [
-          Icon(Icons.inbox_rounded,
-              size: 40,
-              color: AppColors.textSecondary(context).withValues(alpha: 0.4)),
-          const SizedBox(height: 8),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: AppColors.textSecondary(context),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildEmptyState(String text) => RoleGlassEmptyState(text: text);
 
   Widget _buildClusterBar({
     required int countSemua,
@@ -1344,214 +945,47 @@ class _DashboardDirutScreenState extends State<DashboardDirutScreen> {
     required int countPilihEksekutor,
     required int countSelesai,
   }) {
-    final items = [
-      (filter: _DirutClusterFilter.semua, label: 'Semua', count: countSemua, icon: Icons.grid_view_rounded),
-      (filter: _DirutClusterFilter.tahap1, label: 'Approval Tahap 1', count: countTahap1, icon: Icons.how_to_reg_rounded),
-      (filter: _DirutClusterFilter.tahap2, label: 'Approval Tahap 2', count: countTahap2, icon: Icons.gavel_rounded),
-      (filter: _DirutClusterFilter.tahap3, label: 'Approval Tahap 3', count: countTahap3, icon: Icons.verified_rounded),
-      (filter: _DirutClusterFilter.pilihEksekutor, label: 'Pilih Eksekutor', count: countPilihEksekutor, icon: Icons.person_pin_rounded),
-      (filter: _DirutClusterFilter.selesai, label: 'Selesai & Arsip', count: countSelesai, icon: Icons.task_alt_rounded),
-    ];
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 16),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: items.map((c) {
-            final isSelected = _clusterFilter == c.filter;
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: InkWell(
-                onTap: () => setState(() => _clusterFilter = c.filter),
-                borderRadius: BorderRadius.circular(14),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: isSelected ? _navy : AppColors.card(context),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isSelected ? _navy : AppColors.divider(context),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      if (isSelected)
-                        BoxShadow(
-                          color: _navy.withValues(alpha: 0.28),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        )
-                      else
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        c.icon,
-                        size: 14,
-                        color: isSelected ? Colors.white : AppColors.textSecondary(context),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        c.label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                          color: isSelected ? Colors.white : AppColors.textPrimary(context),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? Colors.white.withValues(alpha: 0.22)
-                              : AppColors.surfaceMuted(context),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '${c.count}',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: isSelected ? Colors.white : AppColors.textSecondary(context),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
+    return RoleGlassClusterBar<_DirutClusterFilter>(
+      selected: _clusterFilter,
+      onSelected: (filter) => setState(() => _clusterFilter = filter),
+      items: [
+        RoleClusterChipItem(
+          value: _DirutClusterFilter.semua,
+          label: 'Semua',
+          count: countSemua,
+          icon: Icons.grid_view_rounded,
         ),
-      ),
-    );
-  }
-
-  Widget _buildRiwayatCard(Pengaduan p) {
-    final riwayatDirektur =
-        p.riwayatStatus.where((h) => h.role == UserRole.direktur).toList();
-    final terakhirDirektur =
-        riwayatDirektur.isNotEmpty ? riwayatDirektur.last : null;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 3))
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(p.nomorPengaduan,
-                    style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: _accent)),
-              ),
-              if (terakhirDirektur != null)
-                Text(formatTanggalJam(terakhirDirektur.tanggal),
-                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary(context))),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(p.judul,
-              style:
-                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Text(terakhirDirektur?.aksi ?? '-',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary(context))),
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-                color: p.status.color.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(8)),
-            child: Text(p.status.label,
-                style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: p.status.color)),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    final id = p.supabaseId;
-                    if (id == null) return;
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => SuratDetailPengaduanScreen(
-                          user: widget.user,
-                          pengaduanId: id,
-                          initialPengaduan: p,
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.description_outlined, size: 16),
-                  label: const Text('Surat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _navy,
-                    side: const BorderSide(color: _navy),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9)),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    final id = p.supabaseId;
-                    if (id == null) return;
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PengaduanDetailScreen(
-                            user: widget.user, pengaduanId: id),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.visibility_outlined, size: 16),
-                  label: const Text('Detail', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _navy,
-                    side: const BorderSide(color: _navy),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+        RoleClusterChipItem(
+          value: _DirutClusterFilter.tahap1,
+          label: 'Approval Tahap 1',
+          count: countTahap1,
+          icon: Icons.how_to_reg_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _DirutClusterFilter.tahap2,
+          label: 'Approval Tahap 2',
+          count: countTahap2,
+          icon: Icons.gavel_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _DirutClusterFilter.tahap3,
+          label: 'Approval Tahap 3',
+          count: countTahap3,
+          icon: Icons.verified_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _DirutClusterFilter.pilihEksekutor,
+          label: 'Pilih Eksekutor',
+          count: countPilihEksekutor,
+          icon: Icons.person_pin_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _DirutClusterFilter.selesai,
+          label: 'Selesai & Arsip',
+          count: countSelesai,
+          icon: Icons.task_alt_rounded,
+        ),
+      ],
     );
   }
 }

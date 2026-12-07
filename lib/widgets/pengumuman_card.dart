@@ -1254,19 +1254,17 @@ class _PengumumanPopupCard extends StatelessWidget {
                       alignment: Alignment.center,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: penting
-                              ? const [
+                        color: penting ? null : _navy,
+                        gradient: penting
+                            ? const LinearGradient(
+                                colors: [
                                   Color(0xFFDC2626),
                                   Color(0xFFB91C1C),
-                                ]
-                              : const [
-                                  _navy,
-                                  Color(0xFF123A85),
                                 ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              )
+                            : null,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.22),

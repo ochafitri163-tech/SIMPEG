@@ -117,7 +117,7 @@ class _PengaduanListScreenState extends State<PengaduanListScreen> {
                   if (data.isEmpty) {
                     return ListView(
                       children: [
-                        SizedBox(height: 100),
+                        const SizedBox(height: 100),
                         Center(
                           child: Text(
                             'Tidak ada pengaduan saat ini.',

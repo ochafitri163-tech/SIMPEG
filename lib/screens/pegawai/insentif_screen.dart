@@ -8,10 +8,13 @@ import 'package:printing/printing.dart';
 import '../../models/pegawai_data.dart';
 import '../../models/user_role.dart';
 import '../../services/api_service.dart';
-import 'payroll_screen.dart' show formatRupiah;
+import '../../utils/period_helper.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
 import '../../widgets/glass_ui.dart';
+import '../../widgets/insentif_rincian_card.dart';
+import '../../widgets/previous_period_widgets.dart';
+import 'payroll_screen.dart' show formatRupiah;
 
 /// Helper: konversi value (bisa num/double/int/String) ke int secara aman
 int _toInt(dynamic val) {
@@ -121,7 +124,11 @@ Future<List<InsentifItem>> _fetchInsentif(AppUser user) async {
       }
 
       if (items.isNotEmpty) {
-        return items;
+        return sortByPeriodDesc(
+          items,
+          labelOf: (e) => e.periode,
+          dedupeByPeriod: true,
+        );
       }
     }
   } catch (e) {
@@ -195,6 +202,9 @@ class _InsentifScreenState extends State<InsentifScreen> {
           final riwayatSemua = snapshot.data ?? [];
           final InsentifItem? terbaru =
               riwayatSemua.isNotEmpty ? riwayatSemua.first : null;
+          final riwayatSebelumnya = riwayatSemua.length > 1
+              ? riwayatSemua.sublist(1)
+              : <InsentifItem>[];
 
           if (terbaru == null) {
             return RefreshIndicator(
@@ -223,15 +233,30 @@ class _InsentifScreenState extends State<InsentifScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _buildHeroCard(terbaru),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 22),
                         const Padding(
                           padding: EdgeInsets.only(left: 4),
-                          child: GlassSectionLabel('RIWAYAT INSENTIF'),
+                          child: GlassSectionLabel('RINCIAN KOMPONEN'),
                         ),
                         const SizedBox(height: 10),
-                        _buildRiwayatCard(riwayatSemua),
+                        InsentifRincianCard(item: terbaru),
                         const SizedBox(height: 24),
                         _buildCekDetailButton(terbaru),
+                        const SizedBox(height: 12),
+                        PreviousPeriodButton(
+                          label: 'Lihat Periode Sebelumnya',
+                          accentColor: purpleEnd,
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => _InsentifPreviousScreen(
+                                  riwayat: riwayatSebelumnya,
+                                  onDownloadPdf: _downloadInsentifPdf,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),
@@ -252,93 +277,8 @@ class _InsentifScreenState extends State<InsentifScreen> {
       subtitle: item.judul,
       startColor: purpleStart,
       endColor: purpleEnd,
-    );
-  }
-
-  Widget _buildRiwayatCard(List<InsentifItem> riwayat) {
-    if (riwayat.isEmpty) {
-      return InfoCard(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        child: Text(
-          'Belum ada riwayat insentif',
-          style: TextStyle(
-            fontSize: 12.5,
-            color: AppColors.textSecondary(context),
-          ),
-        ),
-      );
-    }
-    const icons = [
-      Icons.star_rounded,
-      Icons.wb_sunny_rounded,
-      Icons.check_box_rounded,
-    ];
-    return InfoCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Column(
-        children: [
-          for (int i = 0; i < riwayat.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: AppColors.divider(context)),
-            InkWell(
-              onTap: riwayat[i].slip == null
-                  ? null
-                  : () => _downloadInsentifPdf(riwayat[i]),
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                child: Row(
-                  children: [
-                    GlassIconBox(
-                      icon: icons[i % icons.length],
-                      color: const Color(0xFF8E44AD),
-                      size: 42,
-                      iconSize: 20,
-                      borderRadius: 12,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: GlassTrailingRow(
-                        gap: 8,
-                        leading: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              riwayat[i].judul,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary(context),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              riwayat[i].periode,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                        trailing: Text(
-                          formatRupiah(
-                              riwayat[i].slip?.jumlahDiterima ??
-                                  riwayat[i].jumlah),
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary(context),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+      showDownloadIcon: true,
+      onTap: () => _downloadInsentifPdf(item),
     );
   }
 
@@ -617,6 +557,115 @@ class _InsentifScreenState extends State<InsentifScreen> {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _InsentifPreviousScreen extends StatefulWidget {
+  final List<InsentifItem> riwayat;
+  final Future<void> Function(InsentifItem item) onDownloadPdf;
+
+  const _InsentifPreviousScreen({
+    required this.riwayat,
+    required this.onDownloadPdf,
+  });
+
+  @override
+  State<_InsentifPreviousScreen> createState() =>
+      _InsentifPreviousScreenState();
+}
+
+class _InsentifPreviousScreenState extends State<_InsentifPreviousScreen> {
+  static const Color purpleStart = Color(0xFF9B59D9);
+  static const Color purpleEnd = Color(0xFF6C3FB5);
+
+  int _selectedIndex = 0;
+  bool _isGenerating = false;
+
+  Future<void> _handleDownload(InsentifItem item) async {
+    setState(() => _isGenerating = true);
+    try {
+      await widget.onDownloadPdf(item);
+    } finally {
+      if (mounted) setState(() => _isGenerating = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.riwayat;
+    return FeatureScaffold(
+      title: 'Insentif Periode Sebelumnya',
+      subtitle: 'Tinjau rincian insentif pekerjaan periode lalu',
+      icon: Icons.history_rounded,
+      child: list.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.all(20),
+              child: EmptyState(
+                icon: Icons.stars_outlined,
+                message: 'Belum ada data insentif periode sebelumnya',
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Builder(
+                      builder: (context) {
+                        final selected =
+                            list[_selectedIndex.clamp(0, list.length - 1)];
+                        final total =
+                            selected.slip?.jumlahDiterima ?? selected.jumlah;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(left: 4, bottom: 8),
+                              child: GlassSectionLabel('PILIH PERIODE'),
+                            ),
+                            PeriodSelectorStrip(
+                              labels: [for (final e in list) e.periode],
+                              selectedIndex:
+                                  _selectedIndex.clamp(0, list.length - 1),
+                              accentColor: const Color(0xFF8E44AD),
+                              onSelected: (idx) =>
+                                  setState(() => _selectedIndex = idx),
+                            ),
+                            const SizedBox(height: 18),
+                            GlassHeroBanner(
+                              label: 'Insentif Pekerjaan · ${selected.periode}',
+                              amountText: formatRupiah(total),
+                              subtitle: selected.judul,
+                              startColor: purpleStart,
+                              endColor: purpleEnd,
+                              showDownloadIcon: true,
+                              onTap: () => _handleDownload(selected),
+                            ),
+                            const SizedBox(height: 20),
+                            const Padding(
+                              padding: EdgeInsets.only(left: 4, bottom: 8),
+                              child: GlassSectionLabel('RINCIAN KOMPONEN'),
+                            ),
+                            InsentifRincianCard(item: selected),
+                            const SizedBox(height: 24),
+                            GlassPrimaryButton(
+                              label: _isGenerating
+                                  ? 'Menyiapkan PDF...'
+                                  : 'Cek Detail',
+                              icon: Icons.description_outlined,
+                              isLoading: _isGenerating,
+                              onPressed: () => _handleDownload(selected),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

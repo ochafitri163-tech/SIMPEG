@@ -803,18 +803,47 @@ class InsentifSlipDetail {
       ].where((e) => e.value > 0).toList();
 }
 
-/// Ringkasan kehadiran bulanan yang tampil di dashboard.
+/// Ringkasan kehadiran bulanan yang tampil di dashboard & halaman Absensi.
 class AttendanceSummary {
-  final String bulanLabel; // mis. "Juni 2026"
+  final String bulanLabel; // mis. "November 2026"
   final int hadir;
   final int telat;
   final int izin;
+  final int hariKerja;
+  final bool hasData;
+  final String? sumber; // 'attendance' | 'absensi_harian' | null
 
   const AttendanceSummary({
     required this.bulanLabel,
     required this.hadir,
     required this.telat,
     required this.izin,
+    this.hariKerja = 0,
+    this.hasData = false,
+    this.sumber,
   });
+
+  int get totalCatatan => hadir + telat + izin;
+
+  bool get isWebRekap => sumber == 'attendance' || hariKerja > 0;
+
+  /// Rasio kehadiran (0.0–1.0) sesuai sumber data:
+  /// pada rekap web (`attendance`), `hadir` sudah mencakup hari kerja kecuali `no_in_out`,
+  /// sedangkan pada presensi harian (`absensi_harian`), `hadir` dan `telat` dihitung terpisah.
+  double get rasioKehadiran {
+    if (totalCatatan == 0 && !hasData) return 0.0;
+    if (isWebRekap) {
+      final fallbackBase = hadir + izin;
+      final base = hariKerja > 0
+          ? (hariKerja >= hadir ? hariKerja : hadir)
+          : (fallbackBase > 0 ? fallbackBase : hadir);
+      return base > 0 ? (hadir / base).clamp(0.0, 1.0) : 0.0;
+    }
+    final total = hadir + telat + izin;
+    final totalHadir = hadir + telat;
+    return total > 0 ? (totalHadir / total).clamp(0.0, 1.0) : 0.0;
+  }
+
+  int get persentaseKehadiran => (rasioKehadiran * 100).round();
 }
 

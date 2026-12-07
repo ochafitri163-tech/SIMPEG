@@ -29,27 +29,11 @@ import '../../theme/app_colors.dart';
 import '../../services/onesignal_service.dart';
 import '../../services/theme_controller.dart';
 
-/// Ambil ringkasan kehadiran bulan berjalan milik pegawai yang sedang
-/// login dari presensi harian (tabel `absensi_harian`).
+/// Ambil ringkasan kehadiran periode terbaru milik pegawai yang sedang
+/// login dari API (`/absensi`, prioritas rekap `SET Absensi` web `attendance`).
 Future<AttendanceSummary> _fetchAttendanceBulanIni() async {
   final now = DateTime.now();
-
-  const bulanList = [
-    '',
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
-  final labelBulanIni = '${bulanList[now.month]} ${now.year}';
+  final labelBulanIni = AbsensiService.currentBulanLabel(now);
 
   try {
     return await AbsensiService.ringkasanBulan(
@@ -252,7 +236,7 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
           icon: Icons.access_time_filled_rounded,
           builder: (_) => LemburScreen(user: widget.user)),
       _QuickMenuItem(
-          label: 'Tunjangan\nPendidikan',
+          label: 'Tunjangan Pendidikan\n& Insentif Pekerjaan',
           icon: Icons.school_rounded,
           builder: (_) => TunjanganPendidikanScreen(user: widget.user)),
     ];
@@ -863,12 +847,8 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
 
     if (ThemeController.instance.isV2) {
       // ==================== BENTO GRID GLASS V2 ====================
-      final totalHari = summary.hadir + summary.telat + summary.izin;
-      final totalHadir = summary.hadir + summary.telat;
-      final persentaseHadir =
-          totalHari > 0 ? ((totalHadir / totalHari) * 100).round() : 0;
-      final progressValue =
-          totalHari > 0 ? (totalHadir / totalHari) : 0.0;
+      final persentaseHadir = summary.persentaseKehadiran;
+      final progressValue = summary.rasioKehadiran;
 
       return _DashboardGlassSurface(
         radius: 24,
@@ -1264,7 +1244,11 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Hanya ${summary.telat} kali Telat dan ${summary.izin} kali Izin bulan ini',
+                        !summary.hasData && summary.totalCatatan == 0
+                            ? 'Belum ada data absensi periode ${summary.bulanLabel}'
+                            : (summary.telat == 0 && summary.izin == 0
+                                ? 'Tidak ada Telat & Izin pada ${summary.bulanLabel}'
+                                : '${summary.telat} kali Telat dan ${summary.izin} kali Izin · ${summary.bulanLabel}'),
                         style: TextStyle(
                           fontSize: isSmallScreen ? 11.0 : 12.5,
                           fontWeight: FontWeight.w700,
@@ -1273,7 +1257,11 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Kehadiranmu sudah baik, pertahankan terus!',
+                        summary.hasData &&
+                                summary.telat == 0 &&
+                                summary.izin == 0
+                            ? 'Kehadiranmu sudah baik, pertahankan terus!'
+                            : 'Ketuk untuk melihat rincian keterlambatan per periode',
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -1511,7 +1499,10 @@ class _QuickMenuCircleState extends State<_QuickMenuCircle>
             child: _DashboardGlassSurface(
               radius: cardRadius,
               blurSigma: 14,
-              padding: EdgeInsets.all(widget.isSmallScreen ? 8 : 12),
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.isSmallScreen ? 6 : 8,
+                vertical: widget.isSmallScreen ? 8 : 10,
+              ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -1540,17 +1531,21 @@ class _QuickMenuCircleState extends State<_QuickMenuCircle>
                     child: Icon(widget.item.icon,
                         color: Colors.white, size: iconSize),
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    widget.item.label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: fontSize,
-                      fontWeight: FontWeight.w600,
-                      height: 1.2,
-                      color: AppColors.textPrimary(context),
+                  SizedBox(height: widget.isSmallScreen ? 7 : 8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        widget.item.label,
+                        textAlign: TextAlign.center,
+                        maxLines: 3,
+                        style: TextStyle(
+                          fontSize: fontSize,
+                          fontWeight: FontWeight.w600,
+                          height: 1.18,
+                          color: AppColors.textPrimary(context),
+                        ),
+                      ),
                     ),
                   ),
                 ],

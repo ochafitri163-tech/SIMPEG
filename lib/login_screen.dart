@@ -13,8 +13,14 @@ import 'services/audit_log_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
 import 'widgets/turnstile_captcha_widget.dart';
+import 'utils/app_routes.dart';
 
 class LoginScreen extends StatefulWidget {
+  static const String turnstileSiteKey = String.fromEnvironment(
+    'TURNSTILE_SITE_KEY',
+    defaultValue: '0x4AAAAAAGcOhn2TwEZb5YRK',
+  );
+
   const LoginScreen({super.key});
 
   @override
@@ -346,7 +352,7 @@ class _LoginScreenState extends State<LoginScreen>
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => _dashboardForRole(user)),
+      buildSlideUpRoute(_dashboardForRole(user)),
     );
     await NotificationNavHelper.markDashboardReadyAndFlush();
   }
@@ -390,8 +396,12 @@ class _LoginScreenState extends State<LoginScreen>
     final nik = _nikController.text.trim();
 
     try {
-      // 1. Autentikasi langsung ke API Laravel PostgreSQL Lokal
-      final res = await ApiService.login(nik, _passwordController.text);
+      // 1. Autentikasi langsung ke API Laravel PostgreSQL
+      final res = await ApiService.login(
+        nik,
+        _passwordController.text,
+        captchaToken: _captchaToken,
+      );
 
       if (res['success'] != true) {
         final msg = res['message']?.toString() ?? 'NIK atau Kata Sandi salah';
@@ -427,7 +437,7 @@ class _LoginScreenState extends State<LoginScreen>
         statusPernikahan: (userData['status_pernikahan'] ?? '').toString().isNotEmpty ? userData['status_pernikahan'].toString() : '-',
         alamat: (userData['alamat'] ?? '').toString().isNotEmpty ? userData['alamat'].toString() : '-',
         noTelp: (userData['no_telp'] ?? '').toString().isNotEmpty ? userData['no_telp'].toString() : '-',
-        fotoUrl: userData['foto_url']?.toString(),
+        fotoUrl: ApiService.resolveUrl(userData['foto_url']?.toString()),
         role: UserRoleX.fromKode((userData['role'] ?? 'pegawai').toString()),
         divisiKadiv: divisi,
       );
@@ -821,7 +831,8 @@ class _LoginScreenState extends State<LoginScreen>
         const SizedBox(height: 6),
         TurnstileCaptchaWidget(
           key: _turnstileKey,
-          siteKey: '0x4AAAAAAFxqVhtKbDN5l1rq',
+          siteKey: LoginScreen.turnstileSiteKey,
+          baseUrl: ApiService.rootHost,
           backgroundColor: Colors.white.withValues(alpha: 0.64),
           borderColor: _borderColor.withValues(alpha: 0.38),
           borderRadius: 12,
@@ -846,13 +857,12 @@ class _LoginScreenState extends State<LoginScreen>
       height: 44,
       child: DecoratedBox(
         decoration: BoxDecoration(
+          color: locked ? null : _navy,
           gradient: locked
               ? const LinearGradient(
                   colors: [Color(0xFF94A3B8), Color(0xFF64748B)],
                 )
-              : const LinearGradient(
-                  colors: [_navy, _navyLight],
-                ),
+              : null,
           borderRadius: BorderRadius.circular(10),
           boxShadow: [
             BoxShadow(

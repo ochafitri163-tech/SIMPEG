@@ -9,8 +9,10 @@ import '../../services/api_service.dart';
 import '../../models/pegawai_data.dart';
 import '../../models/user_role.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/period_helper.dart';
 import '../../widgets/feature_scaffold.dart';
 import '../../widgets/glass_ui.dart';
+import '../../widgets/previous_period_widgets.dart';
 
 String formatRupiah(int value) {
   final str = value.toString();
@@ -39,7 +41,7 @@ Future<List<PayrollItem>> _fetchPayroll(AppUser user) async {
     final dynamic historyData = res['data']['history'] ?? (res['data']['payroll'] != null ? [res['data']['payroll']] : []);
     final List rows = historyData is List ? historyData : [];
 
-    return rows.map((row) {
+    final items = rows.map((row) {
       final slip = PayrollSlipDetail(
         bulanLabel: (row['periode'] as String? ?? '').toUpperCase(),
         nik: user.nik,
@@ -97,6 +99,12 @@ Future<List<PayrollItem>> _fetchPayroll(AppUser user) async {
         slip: slip,
       );
     }).toList();
+
+    return sortByPeriodDesc(
+      items,
+      labelOf: (e) => e.periode,
+      dedupeByPeriod: true,
+    );
   } catch (e) {
     debugPrint('Error fetch payroll: $e');
     return [];
@@ -205,15 +213,25 @@ class _PayrollScreenState extends State<PayrollScreen> {
                         ),
                         const SizedBox(height: 10),
                         _buildRincianCard(terbaru),
-                        const SizedBox(height: 22),
-                        const Padding(
-                          padding: EdgeInsets.only(left: 4),
-                          child: GlassSectionLabel('RIWAYAT PER BULAN'),
-                        ),
-                        const SizedBox(height: 10),
-                        _buildRiwayatCard(riwayat),
                         const SizedBox(height: 24),
                         _buildCekDetailButton(terbaru),
+                        const SizedBox(height: 12),
+                        PreviousPeriodButton(
+                          label: 'Lihat Periode Sebelumnya',
+                          accentColor: greenEnd,
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => _PayrollPreviousScreen(
+                                  riwayat: riwayat,
+                                  buildHeroCard: _buildHeroCard,
+                                  buildRincianCard: _buildRincianCard,
+                                  onDownloadPdf: _downloadPayrollPdf,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),
@@ -328,53 +346,6 @@ class _PayrollScreenState extends State<PayrollScreen> {
                 : AppColors.textPrimary(context),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildRiwayatCard(List<PayrollItem> riwayat) {
-    if (riwayat.isEmpty) {
-      return InfoCard(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        child: Text(
-          'Belum ada riwayat gaji bulan sebelumnya',
-          style: TextStyle(
-            fontSize: 12.5,
-            color: AppColors.textSecondary(context),
-          ),
-        ),
-      );
-    }
-    return InfoCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Column(
-        children: [
-          for (int i = 0; i < riwayat.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: AppColors.divider(context)),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: GlassTrailingRow(
-                gap: 12,
-                leading: Text(
-                  riwayat[i].periode,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary(context),
-                  ),
-                ),
-                trailing: Text(
-                  formatRupiah(riwayat[i].gajiBersih),
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary(context),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -660,6 +631,108 @@ class _PayrollScreenState extends State<PayrollScreen> {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _PayrollPreviousScreen extends StatefulWidget {
+  final List<PayrollItem> riwayat;
+  final Widget Function(PayrollItem item) buildHeroCard;
+  final Widget Function(PayrollItem item) buildRincianCard;
+  final Future<void> Function(PayrollItem item) onDownloadPdf;
+
+  const _PayrollPreviousScreen({
+    required this.riwayat,
+    required this.buildHeroCard,
+    required this.buildRincianCard,
+    required this.onDownloadPdf,
+  });
+
+  @override
+  State<_PayrollPreviousScreen> createState() => _PayrollPreviousScreenState();
+}
+
+class _PayrollPreviousScreenState extends State<_PayrollPreviousScreen> {
+  static const Color greenEnd = Color(0xFF0E744B);
+
+  int _selectedIndex = 0;
+  bool _isGenerating = false;
+
+  Future<void> _handleDownload(PayrollItem item) async {
+    setState(() => _isGenerating = true);
+    try {
+      await widget.onDownloadPdf(item);
+    } finally {
+      if (mounted) setState(() => _isGenerating = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.riwayat;
+    return FeatureScaffold(
+      title: 'Payroll Periode Sebelumnya',
+      subtitle: 'Tinjau rincian slip gaji periode lalu',
+      icon: Icons.history_rounded,
+      child: list.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.all(20),
+              child: EmptyState(
+                icon: Icons.receipt_long_outlined,
+                message: 'Belum ada data gaji bulan sebelumnya',
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Builder(
+                      builder: (context) {
+                        final selected =
+                            list[_selectedIndex.clamp(0, list.length - 1)];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(left: 4, bottom: 8),
+                              child: GlassSectionLabel('PILIH PERIODE'),
+                            ),
+                            PeriodSelectorStrip(
+                              labels: [for (final e in list) e.periode],
+                              selectedIndex:
+                                  _selectedIndex.clamp(0, list.length - 1),
+                              accentColor: greenEnd,
+                              onSelected: (idx) =>
+                                  setState(() => _selectedIndex = idx),
+                            ),
+                            const SizedBox(height: 18),
+                            widget.buildHeroCard(selected),
+                            const SizedBox(height: 22),
+                            const Padding(
+                              padding: EdgeInsets.only(left: 4),
+                              child: GlassSectionLabel('RINCIAN'),
+                            ),
+                            const SizedBox(height: 10),
+                            widget.buildRincianCard(selected),
+                            const SizedBox(height: 24),
+                            GlassPrimaryButton(
+                              label: _isGenerating
+                                  ? 'Menyiapkan PDF...'
+                                  : 'Cek Detail',
+                              icon: Icons.description_outlined,
+                              isLoading: _isGenerating,
+                              onPressed: () => _handleDownload(selected),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

@@ -90,23 +90,34 @@ class NotificationService {
     tz_data.initializeTimeZones();
     tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
 
-    const androidInit = AndroidInitializationSettings('ic_notification');
     const iosInit = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
       requestSoundPermission: false,
     );
-    const initSettings = InitializationSettings(
-      android: androidInit,
-      iOS: iosInit,
-    );
 
-    await _plugin.initialize(
-      initSettings,
-      onDidReceiveNotificationResponse: (NotificationResponse response) {
-        NotificationNavHelper.handlePayloadString(response.payload);
-      },
-    );
+    Future<void> initWithIcon(String iconName) {
+      final settings = InitializationSettings(
+        android: AndroidInitializationSettings(iconName),
+        iOS: iosInit,
+      );
+      return _plugin.initialize(
+        settings,
+        onDidReceiveNotificationResponse: (NotificationResponse response) {
+          NotificationNavHelper.handlePayloadString(response.payload);
+        },
+      );
+    }
+
+    try {
+      await initWithIcon('ic_notification');
+    } catch (_) {
+      try {
+        await initWithIcon('ic_stat_onesignal_default');
+      } catch (_) {
+        await initWithIcon('@mipmap/ic_launcher');
+      }
+    }
 
     // Daftarkan semua Notification Channel Android 8+ dengan Importance.max
     // agar notifikasi muncul sebagai pop-up banner & bersuara di semua tipe Android.

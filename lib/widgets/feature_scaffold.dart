@@ -111,32 +111,56 @@ class FeatureScaffold extends StatelessWidget {
                         ),
                         const SizedBox(width: 13),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: isV2 ? 18 : 17,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: isV2 ? 0.2 : 0,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                subtitle,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.84),
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                          child: Builder(
+                            builder: (context) {
+                              final screenWidth =
+                                  MediaQuery.sizeOf(context).width;
+                              final isNarrow = screenWidth < 360;
+                              final isLongTitle = title.length > 24;
+                              final titleStyle = TextStyle(
+                                color: Colors.white,
+                                fontSize: isLongTitle
+                                    ? (isNarrow ? 13.0 : 14.5)
+                                    : (isV2 ? 17.5 : 16.5),
+                                fontWeight: FontWeight.w800,
+                                height: isLongTitle ? 1.2 : null,
+                                letterSpacing: isV2 ? 0.2 : 0,
+                              );
+
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (isLongTitle)
+                                    Text(
+                                      title,
+                                      style: titleStyle,
+                                      maxLines: 3,
+                                    )
+                                  else
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        title,
+                                        style: titleStyle,
+                                        maxLines: 1,
+                                      ),
+                                    ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    subtitle,
+                                    style: TextStyle(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.84),
+                                      fontSize: isNarrow ? 10.5 : 11.5,
+                                      height: 1.25,
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                    maxLines: 3,
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                         ),
                         if (trailing != null) ...[

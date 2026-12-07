@@ -8,6 +8,7 @@ import 'package:simpeg_mobile/models/pengaduan_service.dart';
 import 'package:simpeg_mobile/models/sk_sanksi_service.dart';
 import 'package:simpeg_mobile/models/user_role.dart';
 import 'package:simpeg_mobile/screens/auth/lupa_password_screen.dart';
+import 'package:simpeg_mobile/screens/kadiv/dashboard_kadiv_screen.dart';
 import 'package:simpeg_mobile/screens/pegawai/ganti_password_screen.dart';
 import 'package:simpeg_mobile/screens/pegawai/pengaduan_pegawai_screen.dart';
 import 'package:simpeg_mobile/screens/pegawai/profile_screen_logout.dart';
@@ -17,6 +18,7 @@ import 'package:simpeg_mobile/screens/shared/detail_pengaduan_screen.dart';
 import 'package:simpeg_mobile/services/api_service.dart';
 import 'package:simpeg_mobile/services/notification_nav_helper.dart';
 import 'package:simpeg_mobile/services/onesignal_service.dart';
+import 'package:simpeg_mobile/widgets/glass_ui.dart';
 import 'package:simpeg_mobile/widgets/konfirmasi_dialog.dart';
 
 void main() {
@@ -141,6 +143,131 @@ void main() {
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
 
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Glassmorphic confirmation & required note dialogs validate and render with GlassDialogSurface',
+      (tester) async {
+    bool confirmed = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Column(
+              children: [
+                ElevatedButton(
+                  onPressed: () async {
+                    confirmed = await showKonfirmasiDialog(
+                      context: context,
+                      judul: 'Konfirmasi Uji',
+                      pesan: 'Apakah Anda yakin?',
+                      labelKonfirmasi: 'Ya, Lanjut',
+                    );
+                  },
+                  child: const Text('Buka Konfirmasi'),
+                ),
+                ElevatedButton(
+                  onPressed: () => showDialogCatatan(
+                    context: context,
+                    judul: 'Catatan Wajib Uji',
+                    wajib: true,
+                  ),
+                  child: const Text('Buka Wajib'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Buka Konfirmasi'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDialogSurface), findsOneWidget);
+    await tester.tap(find.text('Ya, Lanjut'));
+    await tester.pumpAndSettle();
+    expect(confirmed, isTrue);
+
+    await tester.tap(find.text('Buka Wajib'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDialogSurface), findsOneWidget);
+    await tester.tap(find.text('Konfirmasi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alasan / catatan wajib diisi.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Salah pilih divisi');
+    await tester.tap(find.text('Konfirmasi'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDialogSurface), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'DashboardKadivScreen requires redirect reason and shows glassmorphic confirmation dialog',
+      (tester) async {
+    PengaduanService.resetLocalStateForTest();
+    const pelapor = AppUser(
+      nik: '1711001',
+      name: 'Pelapor Uji',
+      role: UserRole.pegawai,
+    );
+    const kadivTeknik = AppUser(
+      nik: '1711251',
+      name: 'Nurkhuliyah',
+      role: UserRole.kadivKategori,
+      divisiKadiv: DivisiKadiv.teknik,
+    );
+    await PengaduanService.submit(
+      user: pelapor,
+      kategori: 'Pelanggaran Teknik',
+      judul: 'Kebocoran Pipa Distribusi',
+      deskripsi:
+          'Ditemukan kebocoran pipa distribusi utama yang tidak sesuai laporan teknis.',
+      pihakTerlapor: 'Terlapor Uji',
+      nikPelaku: '1711222',
+      jabatanPelaku: 'Staf Teknik',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DashboardKadivScreen(user: kadivTeknik, showBackButton: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tinjau & Verifikasi'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GlassBottomSheetSurface), findsOneWidget);
+    await tester.tap(find.text('Pelanggaran Administrasi'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Alasan pengalihan kategori (wajib)'), findsOneWidget);
+    await tester.tap(find.text('Alihkan ke Kadiv Administrasi'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Alasan pengalihan wajib diisi pada catatan.'),
+      findsAtLeastNWidgets(1),
+    );
+    expect(find.byType(GlassDialogSurface), findsNothing);
+
+    await tester.enterText(
+      find.byType(TextField),
+      'Masuk ranah pelanggaran administrasi kepegawaian.',
+    );
+    await tester.tap(find.text('Alihkan ke Kadiv Administrasi'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GlassDialogSurface), findsOneWidget);
+    expect(find.text('Konfirmasi Pengalihan'), findsOneWidget);
+    expect(find.text('Ya, Alihkan'), findsOneWidget);
+
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDialogSurface), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -272,6 +399,62 @@ void main() {
     expect(find.text('Laporan Peninjauan Kembali'), findsNothing);
   });
 
+  testWidgets('StatusPengaduanScreen renders Kelola Pengaduan & Filter sheet with glassmorphism in light and dark modes', (tester) async {
+    PengaduanService.resetLocalStateForTest();
+    const pelapor = AppUser(
+      nik: '1711001',
+      name: 'Pelapor Glass',
+      role: UserRole.pegawai,
+    );
+
+    await PengaduanService.submit(
+      user: pelapor,
+      kategori: 'Pelanggaran Administrasi',
+      judul: 'Laporan Glass Kelola',
+      pihakTerlapor: 'Terlapor Glass',
+      nikPelaku: '1711224',
+      jabatanPelaku: 'Staf',
+      deskripsi: 'Deskripsi pengaduan untuk verifikasi tampilan glassmorphism Kelola Pengaduan.',
+    );
+
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+      tester.view.physicalSize =
+          mode == ThemeMode.light ? const Size(360, 740) : const Size(900, 760);
+      tester.view.devicePixelRatio = 1.0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          themeMode: mode,
+          darkTheme: ThemeData.dark(useMaterial3: true),
+          home: const StatusPengaduanScreen(user: pelapor),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kelola Pengaduan'), findsOneWidget);
+      expect(find.text('1 pengaduan'), findsOneWidget);
+      expect(find.byType(GlassAtmosphere), findsOneWidget);
+      expect(find.byType(GlassSurface), findsWidgets);
+      expect(find.byType(GlassIconBox), findsWidgets);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(GlassBottomSheetSurface), findsOneWidget);
+      expect(find.text('Filter Pengaduan'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(find.text('Terapkan Filter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Terapkan Filter'));
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('PengaduanPegawaiScreen does not display anonymous toggle switch', (tester) async {
     const pelapor = AppUser(
       nik: '1711001',
@@ -290,12 +473,22 @@ void main() {
     expect(find.byType(SwitchListTile), findsNothing);
   });
 
-  test('ApiService.login provides Android debug guidance when local hosts fail', () async {
+  test('ApiService.login returns production auth connection error when unreachable and Android hint for local hosts', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     try {
       final res = await ApiService.login('1711179', 'wrong');
       expect(res['success'], isFalse);
-      expect(res['message'].toString(), contains('adb reverse tcp:8000 tcp:8000'));
+      expect(res['message'].toString(), contains('Gagal terhubung ke server autentikasi'));
+
+      final localHint = ApiService.buildLoginConnectionError(
+        hosts: const ['http://127.0.0.1:8000', 'http://10.0.2.2:8000'],
+        isDebug: true,
+        isWeb: false,
+        platform: TargetPlatform.android,
+        hadTimeout: false,
+        hadConnectionError: true,
+      );
+      expect(localHint, contains('adb reverse tcp:8000 tcp:8000'));
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

@@ -50,6 +50,10 @@ void main() {
     expect(find.text('Tingkat Kehadiran'), findsOneWidget);
     expect(find.text('MENU UTAMA'), findsOneWidget);
     expect(find.text('Payroll'), findsOneWidget);
+    expect(
+      find.text('Tunjangan Pendidikan\n& Insentif Pekerjaan'),
+      findsOneWidget,
+    );
     expect(find.byType(FloatingNavBar), findsOneWidget);
     expect(tester.takeException(), isNull);
 

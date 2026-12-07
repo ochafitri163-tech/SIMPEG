@@ -1,60 +1,13 @@
 import 'package:flutter/material.dart';
-import '../../models/pegawai_data.dart';
-import '../../services/api_service.dart';
+import '../../models/absensi_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/absensi_rekap_card.dart';
 import '../../widgets/feature_scaffold.dart';
 import '../../widgets/glass_ui.dart';
+import 'absensi_detail_screen.dart';
 
-/// Ambil ringkasan kehadiran bulan berjalan milik pegawai yang sedang
-/// login dari API Laravel lokal. Kalau belum ada data untuk
-/// bulan ini, kembalikan ringkasan kosong (0/0/0) supaya UI tetap tampil
-/// rapi tanpa error.
-Future<AttendanceSummary> _fetchAttendanceBulanIni() async {
-  final now = DateTime.now();
-
-  const bulanList = [
-    '',
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
-  final labelBulanIni = '${bulanList[now.month]} ${now.year}';
-
-  try {
-    final res = await ApiService.getAbsensi();
-    if (res['success'] == true && res['summary'] != null) {
-      final s = res['summary'];
-      return AttendanceSummary(
-        bulanLabel: (s['bulan_label'] ?? labelBulanIni) as String,
-        hadir: (s['hadir'] ?? 0) as int,
-        telat: (s['telat'] ?? 0) as int,
-        izin: (s['izin'] ?? 0) as int,
-      );
-    }
-  } catch (e) {
-    debugPrint('Error fetch attendance from ApiService: $e');
-  }
-
-  return AttendanceSummary(
-    bulanLabel: labelBulanIni,
-    hadir: 0,
-    telat: 0,
-    izin: 0,
-  );
-}
-
-/// Halaman Absensi — ringkasan kehadiran bulan berjalan (Hadir / Telat /
-/// Izin) dalam bentuk kartu statistik, mengikuti palet & pola desain
-/// halaman fitur lain (FeatureScaffold + InfoCard).
+/// Halaman Absensi — ringkasan kehadiran periode terbaru (Hadir / Telat /
+/// Izin) serta rincian SET Absensi SIMPEG Web bila tersedia.
 class AbsensiScreen extends StatefulWidget {
   const AbsensiScreen({super.key});
 
@@ -63,26 +16,34 @@ class AbsensiScreen extends StatefulWidget {
 }
 
 class _AbsensiScreenState extends State<AbsensiScreen> {
-  late Future<AttendanceSummary> _future;
+  late Future<AbsensiOverview> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _fetchAttendanceBulanIni();
+    _future = AbsensiService.fetchOverview();
   }
 
   Future<void> _refresh() async {
-    setState(() => _future = _fetchAttendanceBulanIni());
+    setState(() => _future = AbsensiService.fetchOverview());
     await _future;
+  }
+
+  void _openRincianPeriode() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const AbsensiDetailScreen()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isSmallScreen = MediaQuery.of(context).size.width < 400;
+
     return FeatureScaffold(
       title: 'Absensi',
-      subtitle: 'Rekap kehadiran bulan ini',
+      subtitle: 'Rekap kehadiran terbaru',
       icon: Icons.fact_check_rounded,
-      child: FutureBuilder<AttendanceSummary>(
+      child: FutureBuilder<AbsensiOverview>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -107,11 +68,24 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
             );
           }
 
-          final summary = snapshot.data!;
-          final totalHariKerja = summary.hadir + summary.telat + summary.izin;
-          final persenHadir = totalHariKerja == 0
-              ? 0
-              : ((summary.hadir / totalHariKerja) * 100).round();
+          final overview = snapshot.data!;
+          final summary = overview.summary;
+          final webPeriods =
+              overview.rekapBulanan.where((r) => r.fromWebRekap).toList();
+          final persenHadir = summary.persentaseKehadiran;
+          final hasRecord = summary.hasData || summary.totalCatatan > 0;
+
+          final String catatanText;
+          if (!hasRecord) {
+            catatanText =
+                'Belum ada data absensi untuk periode ${summary.bulanLabel}.';
+          } else if (summary.isWebRekap) {
+            catatanText =
+                'Data kehadiran diambil langsung dari rekap SET Absensi SIMPEG Web periode ${summary.bulanLabel}.';
+          } else {
+            catatanText =
+                'Data kehadiran dihitung dari catatan presensi harian periode ${summary.bulanLabel}.';
+          }
 
           return RefreshIndicator(
             onRefresh: _refresh,
@@ -120,26 +94,45 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
               children: [
                 InfoCard(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
                           Expanded(
-                            child: Text(
-                              'Tingkat Kehadiran',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary(context),
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Tingkat Kehadiran',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textSecondary(context),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  summary.hariKerja > 0
+                                      ? '${summary.bulanLabel} · ${summary.hadir}/${summary.hariKerja} hari kerja'
+                                      : 'Periode: ${summary.bulanLabel}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textSecondary(context),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(width: 8),
                           Text(
                             '$persenHadir%',
                             style: TextStyle(
-                              fontSize: 15,
+                              fontSize: 16,
                               fontWeight: FontWeight.w800,
                               color: AppColors.textPrimary(context),
                             ),
@@ -150,9 +143,7 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: LinearProgressIndicator(
-                          value: totalHariKerja == 0
-                              ? 0
-                              : summary.hadir / totalHariKerja,
+                          value: summary.rasioKehadiran,
                           minHeight: 10,
                           backgroundColor: AppColors.divider(context),
                           valueColor:
@@ -193,7 +184,29 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 22),
+                if (webPeriods.isNotEmpty) ...[
+                  const SizedBox(height: 22),
+                  const GlassSectionLabel('RINCIAN SET ABSENSI TERBARU'),
+                  const SizedBox(height: 10),
+                  AbsensiRekapCard(
+                    data: webPeriods.first,
+                    isSmallScreen: isSmallScreen,
+                  ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _openRincianPeriode,
+                      icon: const Icon(Icons.history_rounded, size: 17),
+                      label: Text(
+                        webPeriods.length > 1
+                            ? 'Lihat Semua Periode (${webPeriods.length})'
+                            : 'Lihat Rincian per Periode',
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
                 const GlassSectionLabel('CATATAN'),
                 const SizedBox(height: 10),
                 InfoCard(
@@ -209,10 +222,7 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          totalHariKerja == 0
-                              ? 'Belum ada data absensi untuk bulan ini.'
-                              : 'Data absensi harian rinci akan tampil di sini setelah '
-                                  'terhubung dengan sistem presensi (mesin fingerprint/API).',
+                          catatanText,
                           style: TextStyle(
                             fontSize: 12.5,
                             height: 1.4,

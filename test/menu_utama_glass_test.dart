@@ -184,9 +184,21 @@ String _mockMenuJsonForPath(String path) {
         'list': [
           {
             'id': 1,
-            'bulan_label': 'Juli 2026',
+            'bulan_label': 'JULI 2026',
             'tahun': '2026',
             'tanggal_cair': '2026-07-10',
+            'status': 'Sudah Cair',
+            'gapok': 2000000,
+            'tunjangan_istri': 200000,
+            'tunjangan_anak': 200000,
+            'potongan_koperasi': 0,
+            'potongan_kas': 0,
+          },
+          {
+            'id': 2,
+            'bulan_label': 'NOVEMBER 2026',
+            'tahun': '2026',
+            'tanggal_cair': '2026-11-24',
             'status': 'Sudah Cair',
             'gapok': 4500000,
             'tunjangan_istri': 450000,
@@ -205,6 +217,12 @@ String _mockMenuJsonForPath(String path) {
       'data': {
         'list': [
           {
+            'judul': 'Insentif Triwulan III',
+            'periode': 'Oktober 2026',
+            'nominal': 1250000,
+            'insentif_prestasi': 1250000,
+          },
+          {
             'judul': 'Insentif Triwulan IV',
             'periode': 'November 2026',
             'nominal': 1750000,
@@ -220,11 +238,34 @@ String _mockMenuJsonForPath(String path) {
       'success': true,
       'data': [
         {
+          'bulan': 'Oktober 2026',
+          'jam_lembur': 8,
+          'uang_lembur': 75000,
+          'keterangan': 'Pemeliharaan pompa distribusi',
+          'tanggal': '2026-10-15',
+        },
+        {
           'bulan': 'November 2026',
           'jam_lembur': 12,
           'uang_lembur': 112500,
           'keterangan': 'Pemeliharaan jaringan pipa distribusi utama',
           'tanggal': '2026-11-20',
+        },
+      ],
+    });
+  }
+
+  if (path.endsWith('/pegawai')) {
+    return jsonEncode({
+      'success': true,
+      'data': [
+        {
+          'id': 'emp-1',
+          'nik': '1711256',
+          'name': 'Aam Hamdan, S.H.',
+          'jabatan': 'Manajer Unit Pelayanan Arahan',
+          'unit_kerja': 'Unit Pelayanan Arahan',
+          'role': 'pegawai',
         },
       ],
     });
@@ -313,7 +354,11 @@ void main() {
     expect(find.byType(GlassPrimaryButton), findsOneWidget);
     expect(find.text('Payroll'), findsOneWidget);
     expect(find.text('RINCIAN'), findsOneWidget);
+    expect(find.text('NOVEMBER 2026'), findsNothing);
+    expect(find.text('Gaji Bersih · NOVEMBER 2026'), findsOneWidget);
+    expect(find.text('OKTOBER 2026'), findsNothing);
     expect(find.text('Cek Detail'), findsOneWidget);
+    expect(find.text('Lihat Periode Sebelumnya'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await pumpMenuScreen(
@@ -367,12 +412,33 @@ void main() {
       size: const Size(320, 568),
     );
     expect(find.byType(FeatureScaffold), findsOneWidget);
-    expect(find.text('Tunjangan Pendidikan'), findsOneWidget);
+    expect(find.text('Tunjangan Pendidikan & Insentif Pekerjaan'), findsOneWidget);
+    expect(find.text('Tunjangan Pendidikan · NOVEMBER 2026'), findsOneWidget);
     expect(find.text('Tunjangan Pendidikan Tahun 2026'), findsOneWidget);
+    expect(find.text('Insentif Pekerjaan · November 2026'), findsOneWidget);
     expect(find.text('Insentif Triwulan IV'), findsWidgets);
-    expect(find.byType(GlassHighlightRow), findsOneWidget);
+    expect(find.textContaining('JULI 2026'), findsNothing);
+    expect(find.textContaining('Oktober 2026'), findsNothing);
+    expect(find.byType(GlassHeroBanner), findsNWidgets(2));
+    expect(find.byType(GlassHighlightRow), findsNWidgets(2));
     expect(find.byType(GlassPrimaryButton), findsOneWidget);
+    expect(find.text('Lihat Periode Sebelumnya'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(find.text('Lihat Periode Sebelumnya'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lihat Periode Sebelumnya'));
+    await tester.pumpAndSettle();
+    expect(find.text('Periode Sebelumnya'), findsOneWidget);
+    expect(find.text('JULI 2026'), findsOneWidget);
+    expect(find.text('Tunjangan Pendidikan · JULI 2026'), findsOneWidget);
+    await tester.tap(find.text('Insentif Pekerjaan').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Oktober 2026'), findsOneWidget);
+    expect(find.text('Insentif Pekerjaan · Oktober 2026'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded).last);
+    await tester.pumpAndSettle();
 
     await pumpMenuScreen(
       tester,
@@ -391,6 +457,8 @@ void main() {
     );
     expect(find.text('Insentif Pekerjaan'), findsOneWidget);
     expect(find.text('Insentif Triwulan IV'), findsWidgets);
+    expect(find.text('Insentif Triwulan III'), findsNothing);
+    expect(find.text('Lihat Periode Sebelumnya'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await pumpMenuScreen(
@@ -401,7 +469,9 @@ void main() {
     );
     expect(find.text('Lembur'), findsOneWidget);
     expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('Oktober 2026'), findsNothing);
     expect(find.text('12 jam'), findsOneWidget);
+    expect(find.text('Lihat Periode Sebelumnya'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -431,5 +501,132 @@ void main() {
     expect(find.text('Kirim Sebagai Pelapor Anonim'), findsNothing);
     expect(find.text('Kirim Pengaduan'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'PengaduanPegawaiScreen category and pegawai pickers use glassmorphism without category notes',
+      (tester) async {
+    await pumpMenuScreen(
+      tester,
+      screen: const PengaduanPegawaiScreen(user: samplePegawai),
+      size: const Size(412, 915),
+    );
+
+    await HttpOverrides.runZoned(
+      () async {
+        final pelakuField = find.text('Pilih Pegawai dari Data');
+        await tester.tap(pelakuField);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(GlassBottomSheetSurface), findsOneWidget);
+        expect(find.text('Pilih Pegawai yang Diadukan'), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.pumpAndSettle();
+      },
+      createHttpClient: (_) => _MenuTestHttpClient(),
+    );
+
+    final kategoriField = find.text('Pilih kategori pengaduan');
+    await tester.ensureVisible(kategoriField);
+    await tester.tap(kategoriField);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GlassBottomSheetSurface), findsOneWidget);
+    expect(find.byType(GlassSheetHeader), findsOneWidget);
+    expect(find.byType(GlassOptionCard), findsNWidgets(2));
+    expect(find.text('Pilih Kategori'), findsOneWidget);
+    expect(find.text('Pelanggaran Administrasi'), findsOneWidget);
+    expect(find.text('Pelanggaran Teknik'), findsOneWidget);
+    expect(find.textContaining('Mencakup masalah SDM'), findsNothing);
+    expect(find.textContaining('Mencakup masalah pekerjaan teknis'), findsNothing);
+
+    await tester.tap(find.text('Pelanggaran Administrasi'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GlassBottomSheetSurface), findsNothing);
+    expect(find.text('Pelanggaran Administrasi'), findsOneWidget);
+    expect(find.textContaining('Mencakup masalah SDM'), findsNothing);
+
+    await tester.tap(find.text('Pelanggaran Administrasi'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'PengaduanPegawaiScreen shows glassmorphic confirmation dialog before submit',
+      (tester) async {
+    await pumpMenuScreen(
+      tester,
+      screen: const PengaduanPegawaiScreen(user: samplePegawai),
+      size: const Size(412, 915),
+    );
+
+    await HttpOverrides.runZoned(
+      () async {
+        await tester.tap(find.text('Pilih Pegawai dari Data'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Aam Hamdan, S.H.'));
+        await tester.pumpAndSettle();
+      },
+      createHttpClient: (_) => _MenuTestHttpClient(),
+    );
+
+    await tester.ensureVisible(find.text('Pilih kategori pengaduan'));
+    await tester.tap(find.text('Pilih kategori pengaduan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pelanggaran Administrasi'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'Terlambat Hadir Kerja');
+    await tester.enterText(
+      fields.at(1),
+      'Pegawai sering terlambat hadir lebih dari 30 menit tanpa keterangan.',
+    );
+    await tester.pumpAndSettle();
+
+    final submitBtn = find.text('Kirim Pengaduan');
+    await tester.ensureVisible(submitBtn);
+    await tester.tap(submitBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GlassDialogSurface), findsOneWidget);
+    expect(find.text('Konfirmasi Kirim Pengaduan'), findsOneWidget);
+    expect(find.text('Ya, Kirim'), findsOneWidget);
+
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDialogSurface), findsNothing);
+    expect(find.text('Kirim Pengaduan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'GlassPrimaryButton renders solid topbar navy without gradient by default',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GlassPrimaryButton(
+            label: 'Cek Detail',
+            icon: Icons.description_outlined,
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+
+    final containerFinder = find.descendant(
+      of: find.byType(GlassPrimaryButton),
+      matching: find.byType(Container),
+    );
+    final container = tester.widget<Container>(containerFinder.first);
+    final decoration = container.decoration as BoxDecoration;
+    expect(decoration.color, FeatureScaffold.navy);
+    expect(decoration.gradient, isNull);
   });
 }

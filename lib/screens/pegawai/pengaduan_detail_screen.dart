@@ -6,6 +6,7 @@ import '../../theme/app_colors.dart';
 import '../../utils/lampiran_helper.dart';
 import '../../widgets/pegawai_picker_sheet.dart';
 import '../../widgets/konfirmasi_dialog.dart';
+import '../../widgets/glass_ui.dart';
 import '../shared/surat_detail_pengaduan_screen.dart';
 
 /// Halaman detail satu pengaduan. Panel aksi di bagian bawah BERUBAH
@@ -198,28 +199,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
   Future<Eksekutor?> _dialogPilihEksekutor(
       {required String judul,
       List<Eksekutor> opsi = const [Eksekutor.kadiv, Eksekutor.tpdpk]}) async {
-    return showModalBottomSheet<Eksekutor>(
+    return showGlassModalBottomSheet<Eksekutor>(
       context: context,
-      backgroundColor: AppColors.card(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return SafeArea(
+      builder: (ctx) {
+        return GlassBottomSheetSurface(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE0E4E9),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
+              const GlassSheetDragHandle(margin: EdgeInsets.only(bottom: 10)),
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(judul,
                     style: const TextStyle(
                         fontSize: 14.5,
@@ -232,9 +222,8 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                       color: accent),
                   title: Text(e.label,
                       style: TextStyle(fontSize: 13.5, color: labelDark)),
-                  onTap: () => Navigator.pop(context, e),
+                  onTap: () => Navigator.pop(ctx, e),
                 ),
-              const SizedBox(height: 8),
             ],
           ),
         );
@@ -914,8 +903,18 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                       judul: 'Catatan Penugasan (opsional)',
                       hint: 'Catatan untuk para eksekutor...',
                     );
-                    if (!res.isConfirmed) return;
+                    if (!res.isConfirmed || !mounted) return;
                     final names = selectedList.map((e) => e.name).join(', ');
+                    final setuju = await showKonfirmasiDialog(
+                      context: context,
+                      judul: 'Konfirmasi Penugasan Eksekutor',
+                      pesan:
+                          'Apakah Anda yakin ingin menugaskan $names sebagai eksekutor investigasi pengaduan No. ${p.nomorPengaduan}?',
+                      labelKonfirmasi: 'Ya, Tugaskan',
+                      warnaKonfirmasi: accent,
+                      iconHeader: Icons.person_search_rounded,
+                    );
+                    if (!setuju) return;
                     await _jalankan(
                       () => PengaduanService.reviewDanPilihEksekutor(
                         pengaduanId: p.supabaseId!,
@@ -1019,14 +1018,26 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
         panel = _panelPilihEksekutor(
           judul: 'Pilih Eksekutor Tindak Lanjut',
           opsi: const [Eksekutor.kspi, Eksekutor.tpdpk],
-          onPilih: (e) => _jalankan(
-            () => PengaduanService.pilihEksekutorTindakLanjut(
-              pengaduanId: p.supabaseId!,
-              oleh: oleh,
-              eksekutor: e,
-            ),
-            sukses: 'Eksekutor tindak lanjut ditentukan: ${e.label}.',
-          ),
+          onPilih: (e) async {
+            final setuju = await showKonfirmasiDialog(
+              context: context,
+              judul: 'Konfirmasi Eksekutor Tindak Lanjut',
+              pesan:
+                  'Apakah Anda yakin memilih ${e.label} sebagai eksekutor tindak lanjut pengaduan No. ${p.nomorPengaduan}?',
+              labelKonfirmasi: 'Ya, Tetapkan',
+              warnaKonfirmasi: accent,
+              iconHeader: Icons.flag_rounded,
+            );
+            if (!setuju) return;
+            await _jalankan(
+              () => PengaduanService.pilihEksekutorTindakLanjut(
+                pengaduanId: p.supabaseId!,
+                oleh: oleh,
+                eksekutor: e,
+              ),
+              sukses: 'Eksekutor tindak lanjut ditentukan: ${e.label}.',
+            );
+          },
         );
       }
     } else if (role == UserRole.sdm) {
@@ -1046,7 +1057,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                         final res = await _dialogCatatan(
                           judul: 'Catatan Penyelesaian (opsional)',
                         );
-                        if (!res.isConfirmed) return;
+                        if (!res.isConfirmed || !mounted) return;
+                        final setuju = await showKonfirmasiDialog(
+                          context: context,
+                          judul: 'Konfirmasi Penyelesaian SDM',
+                          pesan:
+                              'Apakah Anda yakin ingin menandai pengaduan No. ${p.nomorPengaduan} ini selesai?',
+                          labelKonfirmasi: 'Ya, Selesaikan',
+                          warnaKonfirmasi: green,
+                          iconHeader: Icons.task_alt_rounded,
+                        );
+                        if (!setuju) return;
                         await _jalankan(
                           () => PengaduanService.sdmSelesaikan(
                             pengaduanId: p.supabaseId!,
@@ -1215,7 +1236,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                       label1: 'Hasil Investigasi',
                       label2: 'Surat Rekomendasi',
                     );
-                    if (hasil == null) return;
+                    if (hasil == null || !mounted) return;
+                    final setuju = await showKonfirmasiDialog(
+                      context: context,
+                      judul: 'Konfirmasi Kirim Hasil Investigasi',
+                      pesan:
+                          'Apakah Anda yakin ingin mengirim hasil investigasi pengaduan No. ${p.nomorPengaduan} ke Direksi?',
+                      labelKonfirmasi: 'Ya, Kirim',
+                      warnaKonfirmasi: accent,
+                      iconHeader: Icons.send_rounded,
+                    );
+                    if (!setuju) return;
                     await _jalankan(
                       () => PengaduanService.kirimHasilInvestigasi(
                         pengaduanId: p.supabaseId!,
@@ -1258,7 +1289,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                       judul: 'Catatan Tindak Lanjut',
                       hint: 'Jelaskan tindak lanjut yang sudah dijalankan...',
                     );
-                    if (!res.isConfirmed) return;
+                    if (!res.isConfirmed || !mounted) return;
+                    final setuju = await showKonfirmasiDialog(
+                      context: context,
+                      judul: 'Konfirmasi Tindak Lanjut Selesai',
+                      pesan:
+                          'Apakah Anda yakin ingin menandai tindak lanjut pengaduan No. ${p.nomorPengaduan} ini selesai?',
+                      labelKonfirmasi: 'Ya, Selesaikan',
+                      warnaKonfirmasi: green,
+                      iconHeader: Icons.flag_rounded,
+                    );
+                    if (!setuju) return;
                     await _jalankan(
                       () => PengaduanService.selesaikanTindakLanjut(
                         pengaduanId: p.supabaseId!,

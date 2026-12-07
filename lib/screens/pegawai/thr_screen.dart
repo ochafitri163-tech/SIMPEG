@@ -8,10 +8,12 @@ import '../../services/api_service.dart';
 
 import '../../models/pegawai_data.dart';
 import '../../models/user_role.dart';
-import 'payroll_screen.dart' show formatRupiah;
 import '../../theme/app_colors.dart';
+import '../../utils/period_helper.dart';
 import '../../widgets/feature_scaffold.dart';
 import '../../widgets/glass_ui.dart';
+import '../../widgets/previous_period_widgets.dart';
+import 'payroll_screen.dart' show formatRupiah;
 
 /// Ambil semua data THR milik pegawai yang sedang login dari Laravel API lokal,
 /// diurutkan dari tahun terbaru ke terlama, lalu dipetakan ke model
@@ -26,7 +28,7 @@ Future<List<ThrItem>> _fetchThr(AppUser user) async {
     final dynamic historyData = res['data']['history'] ?? (res['data']['thr'] != null ? [res['data']['thr']] : []);
     final List rows = historyData is List ? historyData : [];
 
-    return rows.map((row) {
+    final items = rows.map((row) {
       final slip = ThrSlipDetail(
         bulanLabel: 'THR ${row['tahun'] ?? DateTime.now().year}',
         nik: user.nik,
@@ -73,7 +75,7 @@ Future<List<ThrItem>> _fetchThr(AppUser user) async {
     );
 
     return ThrItem(
-      tahun: row['tahun'] as String,
+      tahun: (row['tahun'] ?? DateTime.now().year).toString(),
       jumlah: slip.jumlahDiterima,
       tanggalCair: (row['tanggal_cair'] ?? '-') as String,
       status: (row['status'] ?? 'Belum Cair') as String,
@@ -82,6 +84,12 @@ Future<List<ThrItem>> _fetchThr(AppUser user) async {
       slip: slip,
     );
   }).toList();
+
+    return sortByPeriodDesc(
+      items,
+      labelOf: (e) => e.tahun,
+      dedupeByPeriod: true,
+    );
   } catch (e) {
     debugPrint('Error fetch THR: $e');
     return [];
@@ -189,15 +197,25 @@ class _ThrScreenState extends State<ThrScreen> {
                         ),
                         const SizedBox(height: 10),
                         _buildRincianCard(terakhir),
-                        const SizedBox(height: 22),
-                        const Padding(
-                          padding: EdgeInsets.only(left: 4),
-                          child: GlassSectionLabel('RIWAYAT PER TAHUN'),
-                        ),
-                        const SizedBox(height: 10),
-                        _buildRiwayatCard(riwayat),
                         const SizedBox(height: 24),
                         _buildCekDetailButton(terakhir),
+                        const SizedBox(height: 12),
+                        PreviousPeriodButton(
+                          label: 'Lihat Periode Sebelumnya',
+                          accentColor: orangeEnd,
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => _ThrPreviousScreen(
+                                  riwayat: riwayat,
+                                  buildHeroCard: _buildHeroCard,
+                                  buildRincianCard: _buildRincianCard,
+                                  onDownloadPdf: _downloadThrPdf,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),
@@ -306,53 +324,6 @@ class _ThrScreenState extends State<ThrScreen> {
                 : AppColors.textPrimary(context),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildRiwayatCard(List<ThrItem> riwayat) {
-    if (riwayat.isEmpty) {
-      return InfoCard(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        child: Text(
-          'Belum ada riwayat THR tahun sebelumnya',
-          style: TextStyle(
-            fontSize: 12.5,
-            color: AppColors.textSecondary(context),
-          ),
-        ),
-      );
-    }
-    return InfoCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Column(
-        children: [
-          for (int i = 0; i < riwayat.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: AppColors.divider(context)),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: GlassTrailingRow(
-                gap: 12,
-                leading: Text(
-                  'THR ${riwayat[i].tahun}',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary(context),
-                  ),
-                ),
-                trailing: Text(
-                  formatRupiah(riwayat[i].jumlah),
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary(context),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -630,6 +601,108 @@ class _ThrScreenState extends State<ThrScreen> {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _ThrPreviousScreen extends StatefulWidget {
+  final List<ThrItem> riwayat;
+  final Widget Function(ThrItem item) buildHeroCard;
+  final Widget Function(ThrItem item) buildRincianCard;
+  final Future<void> Function(ThrItem item) onDownloadPdf;
+
+  const _ThrPreviousScreen({
+    required this.riwayat,
+    required this.buildHeroCard,
+    required this.buildRincianCard,
+    required this.onDownloadPdf,
+  });
+
+  @override
+  State<_ThrPreviousScreen> createState() => _ThrPreviousScreenState();
+}
+
+class _ThrPreviousScreenState extends State<_ThrPreviousScreen> {
+  static const Color orangeEnd = Color(0xFFD97706);
+
+  int _selectedIndex = 0;
+  bool _isGenerating = false;
+
+  Future<void> _handleDownload(ThrItem item) async {
+    setState(() => _isGenerating = true);
+    try {
+      await widget.onDownloadPdf(item);
+    } finally {
+      if (mounted) setState(() => _isGenerating = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.riwayat;
+    return FeatureScaffold(
+      title: 'THR Periode Sebelumnya',
+      subtitle: 'Tinjau rincian THR tahun sebelumnya',
+      icon: Icons.history_rounded,
+      child: list.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.all(20),
+              child: EmptyState(
+                icon: Icons.card_travel_outlined,
+                message: 'Belum ada data THR tahun sebelumnya',
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Builder(
+                      builder: (context) {
+                        final selected =
+                            list[_selectedIndex.clamp(0, list.length - 1)];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(left: 4, bottom: 8),
+                              child: GlassSectionLabel('PILIH PERIODE'),
+                            ),
+                            PeriodSelectorStrip(
+                              labels: [for (final e in list) 'THR ${e.tahun}'],
+                              selectedIndex:
+                                  _selectedIndex.clamp(0, list.length - 1),
+                              accentColor: orangeEnd,
+                              onSelected: (idx) =>
+                                  setState(() => _selectedIndex = idx),
+                            ),
+                            const SizedBox(height: 18),
+                            widget.buildHeroCard(selected),
+                            const SizedBox(height: 22),
+                            const Padding(
+                              padding: EdgeInsets.only(left: 4),
+                              child: GlassSectionLabel('RINCIAN PERHITUNGAN'),
+                            ),
+                            const SizedBox(height: 10),
+                            widget.buildRincianCard(selected),
+                            const SizedBox(height: 24),
+                            GlassPrimaryButton(
+                              label: _isGenerating
+                                  ? 'Menyiapkan PDF...'
+                                  : 'Cek Detail',
+                              icon: Icons.description_outlined,
+                              isLoading: _isGenerating,
+                              onPressed: () => _handleDownload(selected),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

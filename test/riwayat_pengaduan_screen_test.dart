@@ -287,4 +287,38 @@ void main() {
     expect(selectedDeco.gradient, isNull);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'Tapping pengaduan opens Detail Pengaduan with glassmorphism in light and dark modes',
+      (tester) async {
+    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+      final size =
+          mode == ThemeMode.light ? const Size(360, 740) : const Size(800, 760);
+      await pumpRiwayat(tester, size: size, themeMode: mode);
+
+      await HttpOverrides.runZoned(
+        () async {
+          await tester.tap(find.text('Pipa Bocor Jalan Utama'));
+          await tester.pumpAndSettle();
+        },
+        createHttpClient: (_) => _RiwayatTestHttpClient(),
+      );
+
+      expect(find.text('Detail Pengaduan'), findsOneWidget);
+      expect(find.byType(GlassAtmosphere), findsWidgets);
+      expect(find.byType(GlassSurface), findsWidgets);
+      expect(find.byType(GlassIconBox), findsWidgets);
+      expect(find.text('Pipa Bocor Jalan Utama'), findsOneWidget);
+      expect(find.text('Riwayat Status'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Pihak Terlapor (Yang Diadukan)'),
+        250,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Pihak Terlapor (Yang Diadukan)'), findsOneWidget);
+      expect(find.text('Teknisi Uji'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
 }
