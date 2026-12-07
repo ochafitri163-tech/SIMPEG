@@ -1,8 +1,9 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../models/user_role.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 
 class _KeluargaRow {
   final int? id;
@@ -82,11 +83,17 @@ class _KeluargaScreenState extends State<KeluargaScreen> {
           if (snapshot.hasError) {
             return Center(
               child: Padding(
-                padding: const EdgeInsets.all(40),
-                child: Text(
-                  'Gagal memuat data keluarga: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat data keluarga: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ),
             );
@@ -98,6 +105,7 @@ class _KeluargaScreenState extends State<KeluargaScreen> {
             return RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
+                padding: const EdgeInsets.all(20),
                 children: const [
                   EmptyState(message: 'Belum ada data keluarga'),
                 ],
@@ -117,14 +125,12 @@ class _KeluargaScreenState extends State<KeluargaScreen> {
                   child: InfoCard(
                     child: Row(
                       children: [
-                        CircleAvatar(
-                          radius: 22,
-                          backgroundColor: const Color(0xFF8E44AD).withValues(alpha: 0.12),
-                          child: const Icon(
-                            Icons.person_rounded,
-                            color: Color(0xFF8E44AD),
-                            size: 22,
-                          ),
+                        const GlassIconBox(
+                          icon: Icons.person_rounded,
+                          color: Color(0xFF8E44AD),
+                          size: 44,
+                          iconSize: 22,
+                          borderRadius: 14,
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -138,13 +144,14 @@ class _KeluargaScreenState extends State<KeluargaScreen> {
                                   Expanded(
                                     child: Text(
                                       item.nama,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color: FeatureScaffold.navy,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.textPrimary(context),
                                       ),
                                     ),
                                   ),
+                                  const SizedBox(width: 8),
                                   StatusBadge(
                                     label: item.hubungan,
                                     color: const Color(0xFF8E44AD),
@@ -154,16 +161,17 @@ class _KeluargaScreenState extends State<KeluargaScreen> {
                               const SizedBox(height: 6),
                               Text(
                                 'Lahir: ${item.tanggalLahir}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
-                                  color: Color(0xFF7F8C8D),
+                                  color: AppColors.textSecondary(context),
                                 ),
                               ),
+                              const SizedBox(height: 2),
                               Text(
                                 'Pekerjaan: ${item.pekerjaan}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
-                                  color: Color(0xFF7F8C8D),
+                                  color: AppColors.textSecondary(context),
                                 ),
                               ),
                             ],

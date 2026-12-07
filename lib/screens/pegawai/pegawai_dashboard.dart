@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import '../../models/pegawai_data.dart';
 import '../../models/user_role.dart';
@@ -12,6 +15,7 @@ import '../sdm/dashboard_sdm_screen.dart';
 import '../shared/pengumuman_list_screen.dart';
 import '../../widgets/pengumuman_card.dart';
 import '../../widgets/floating_nav_bar.dart';
+import '../../widgets/glass_ui.dart';
 import 'tunjangan_pendidikan_screen.dart';
 import 'lembur_screen.dart';
 import 'pengaduan_pegawai_screen.dart';
@@ -22,29 +26,14 @@ import 'status_pengaduan_screen.dart';
 import 'thr_screen.dart';
 import 'absensi_detail_screen.dart';
 import '../../theme/app_colors.dart';
+import '../../services/onesignal_service.dart';
 import '../../services/theme_controller.dart';
 
-/// Ambil ringkasan kehadiran bulan berjalan milik pegawai yang sedang
-/// login dari presensi harian (tabel `absensi_harian`).
+/// Ambil ringkasan kehadiran periode terbaru milik pegawai yang sedang
+/// login dari API (`/absensi`, prioritas rekap `SET Absensi` web `attendance`).
 Future<AttendanceSummary> _fetchAttendanceBulanIni() async {
   final now = DateTime.now();
-
-  const bulanList = [
-    '',
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
-  final labelBulanIni = '${bulanList[now.month]} ${now.year}';
+  final labelBulanIni = AbsensiService.currentBulanLabel(now);
 
   try {
     return await AbsensiService.ringkasanBulan(
@@ -84,6 +73,11 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
     // Pop-up pengumuman otomatis SETIAP KALI aplikasi/dashboard dibuka
     // jika ada pengumuman aktif dari web yang ditujukan untuk role pengguna.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      OneSignalService.instance.ensurePermissionAndSync(
+        widget.user.nik,
+        role: widget.user.role.name,
+        divisiKadiv: widget.user.divisiKadiv?.name,
+      );
       _tampilkanPopupPengumuman();
     });
   }
@@ -120,39 +114,52 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF10151C)
-          : const Color(0xFFF3F6F9),
-      resizeToAvoidBottomInset: false,
-      body: SafeArea(
-        bottom: false,
-        child: IndexedStack(
-          index: _bottomNavIndex,
-          children: [
-            _buildBerandaTab(),
-            // Tab tengah: role approval (Kadiv, KSPI, TPDPK, Direktur, SDM)
-            // menampilkan dashboard tugasnya sendiri (verifikasi/approval
-            // pengaduan) di sini, karena tugas itu sudah menggantikan
-            // "Status Pengaduan" milik Pegawai biasa.
-            StatusPengaduanScreen(
-                user: widget.user, showBackButton: false),
-            ProfileDetailScreen(user: widget.user, showBackButton: false),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _buildBottomNav(context),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return ValueListenableBuilder<UiVersion>(
+      valueListenable: ThemeController.instance.uiVersion,
+      builder: (context, version, _) {
+        final extendForGlassNav =
+            _bottomNavIndex == 0 && version == UiVersion.v2;
+
+        return Scaffold(
+          backgroundColor:
+              isDark ? const Color(0xFF0A101B) : const Color(0xFFF2F7FC),
+          extendBody: extendForGlassNav,
+          resizeToAvoidBottomInset: false,
+          body: SafeArea(
+            top: true,
+            bottom: false,
+            child: IndexedStack(
+              index: _bottomNavIndex,
+              children: [
+                _buildBerandaTab(extendForGlassNav),
+                // Tab tengah: role approval (Kadiv, KSPI, TPDPK, Direktur, SDM)
+                // menampilkan dashboard tugasnya sendiri (verifikasi/approval
+                // pengaduan) di sini, karena tugas itu sudah menggantikan
+                // "Status Pengaduan" milik Pegawai biasa.
+                StatusPengaduanScreen(
+                    user: widget.user, showBackButton: false),
+                ProfileDetailScreen(user: widget.user, showBackButton: false),
+              ],
+            ),
+          ),
+          bottomNavigationBar: _buildBottomNav(context),
+        );
+      },
     );
   }
 
   // ==================== TAB: BERANDA ====================
-  Widget _buildBerandaTab() {
+  Widget _buildBerandaTab(bool hasFloatingBottomNav) {
     final fullName = widget.user.name.trim().isEmpty
         ? 'Pengguna'
         : widget.user.name.trim();
-    final screenWidth = MediaQuery.of(context).size.width;
+    final size = MediaQuery.of(context).size;
+    final screenWidth = size.width;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isSmallScreen = screenWidth < 400;
-    final crossAxisCount = screenWidth > 900 ? 5 : (screenWidth > 600 ? 4 : 3);
+    final crossAxisCount = screenWidth > 900 ? 6 : (screenWidth > 600 ? 4 : 3);
 
     final isDirut = widget.user.role == UserRole.direktur;
     final isKspi = widget.user.role == UserRole.kspi;
@@ -229,7 +236,7 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
           icon: Icons.access_time_filled_rounded,
           builder: (_) => LemburScreen(user: widget.user)),
       _QuickMenuItem(
-          label: 'Tunjangan\nPendidikan',
+          label: 'Tunjangan Pendidikan\n& Insentif Pekerjaan',
           icon: Icons.school_rounded,
           builder: (_) => TunjanganPendidikanScreen(user: widget.user)),
     ];
@@ -242,136 +249,163 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
                 bulanLabel: '...', hadir: 0, telat: 0, izin: 0);
         final isLoading = snapshot.connectionState == ConnectionState.waiting;
 
-        return SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(fullName, isSmallScreen),
-              Transform.translate(
-                offset: const Offset(0, -28),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: _buildScheduleCard(isSmallScreen),
+        return Stack(
+          children: [
+            const Positioned.fill(
+              child: RepaintBoundary(
+                child: IgnorePointer(
+                  child: GlassAtmosphereBackground(),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'RINGKASAN KEHADIRAN · ${summary.bulanLabel.toUpperCase()}',
-                        style: TextStyle(
-                          fontSize: isSmallScreen ? 9 : 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                          color: AppColors.textSecondary(context),
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+            ),
+            SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(fullName, isSmallScreen),
+                  Transform.translate(
+                    offset: const Offset(0, -28),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: _buildScheduleCard(isSmallScreen),
                     ),
-                    InkWell(
-                      onTap: _openAbsensiDetail,
-                      borderRadius: BorderRadius.circular(20),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: _accent.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(20),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'RINGKASAN KEHADIRAN · ${summary.bulanLabel.toUpperCase()}',
+                            style: TextStyle(
+                              fontSize: isSmallScreen ? 9 : 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.5,
+                              color: AppColors.textSecondary(context),
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Detail',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: _accent,
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: _openAbsensiDetail,
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4.5),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.08)
+                                        : Colors.white.withValues(alpha: 0.72),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: _accent.withValues(alpha: 0.25),
+                                    ),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Detail',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: _accent,
+                                        ),
+                                      ),
+                                      SizedBox(width: 2),
+                                      Icon(Icons.chevron_right_rounded,
+                                          size: 14, color: _accent),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                            SizedBox(width: 2),
-                            Icon(Icons.chevron_right_rounded,
-                                size: 14, color: _accent),
-                          ],
+                          ),
                         ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: isLoading
+                        ? const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 24),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        : _buildAttendanceSection(summary, isSmallScreen),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                    child: _buildInfoBanner(summary, isSmallScreen),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
+                    child: Text(
+                      'MENU UTAMA',
+                      style: TextStyle(
+                        fontSize: isSmallScreen ? 10 : 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                        color: AppColors.textSecondary(context),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: isLoading
-                    ? const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    : _buildAttendanceSection(summary, isSmallScreen),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                child: _buildInfoBanner(summary, isSmallScreen),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
-                child: Text(
-                  'MENU UTAMA',
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 10 : 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                    color: AppColors.textSecondary(context),
                   ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
-                child: GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: menuItems.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: crossAxisCount,
-                    mainAxisSpacing: isSmallScreen ? 10 : 16,
-                    crossAxisSpacing: isSmallScreen ? 10 : 16,
-                    childAspectRatio: screenWidth > 600
-                        ? 0.95
-                        : (isSmallScreen ? 0.78 : 0.85),
-                  ),
-                  itemBuilder: (context, index) {
-                    final item = menuItems[index];
-                    return _QuickMenuCircle(
-                      item: item,
-                      index: index,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: item.builder),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    child: GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: menuItems.length,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: crossAxisCount,
+                        mainAxisSpacing: isSmallScreen ? 10 : 14,
+                        crossAxisSpacing: isSmallScreen ? 10 : 14,
+                        childAspectRatio: screenWidth > 900
+                            ? 1.10
+                            : (screenWidth > 600
+                                ? 0.98
+                                : (isSmallScreen ? 0.80 : 0.88)),
+                      ),
+                      itemBuilder: (context, index) {
+                        final item = menuItems[index];
+                        return _QuickMenuCircle(
+                          item: item,
+                          index: index,
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(builder: item.builder),
+                            );
+                          },
+                          isSmallScreen: isSmallScreen,
                         );
                       },
-                      isSmallScreen: isSmallScreen,
-                    );
-                  },
-                ),
-              ),
-              // ============== BERITA & PENGUMUMAN (paling bawah) ==============
-              // Menampilkan banner berita & pengumuman kantor yang diinput dari web.
-              // Hanya muncul bila ada pengumuman aktif; otomatis ter-update via stream.
-              PengumumanCard(
-                role: widget.user.role,
-                onLihatSemua: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        PengumumanListScreen(role: widget.user.role),
+                    ),
                   ),
-                ),
+                  // ============== BERITA & PENGUMUMAN (paling bawah) ==============
+                  // Menampilkan banner berita & pengumuman kantor yang diinput dari web.
+                  // Hanya muncul bila ada pengumuman aktif; otomatis ter-update via stream.
+                  PengumumanCard(
+                    role: widget.user.role,
+                    onLihatSemua: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            PengumumanListScreen(role: widget.user.role),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: hasFloatingBottomNav ? 104 : 24),
+                ],
               ),
-              const SizedBox(height: 24),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
@@ -390,10 +424,10 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
         height: isSmallScreen ? 36 : 40,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.10),
+          color: Colors.white.withValues(alpha: 0.13),
           borderRadius: BorderRadius.circular(13),
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.12),
+            color: Colors.white.withValues(alpha: 0.22),
           ),
         ),
         child: child,
@@ -415,12 +449,6 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        20,
-        MediaQuery.of(context).padding.top + (isSmallScreen ? 8.0 : 16.0),
-        20,
-        isSmallScreen ? 42.0 : 58.0,
-      ),
       decoration: BoxDecoration(
         color: _navy,
         borderRadius: const BorderRadius.only(
@@ -435,233 +463,272 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Baris atas: identitas instansi dan tombol aksi. Tombol dipindah
-          // dari samping nama agar area nama menjadi lebih luas.
-          Row(
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isSmallScreen ? 8 : 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.18),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.water_drop_rounded,
-                          size: 12,
-                          color: Colors.white70,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            'PERUMDAM TIRTA DARMA AYU',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: isSmallScreen ? 8 : 9,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white.withValues(alpha: 0.78),
-                              letterSpacing: 0.65,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          MediaQuery.of(context).padding.top + (isSmallScreen ? 8.0 : 16.0),
+          20,
+          isSmallScreen ? 42.0 : 58.0,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: isSmallScreen ? 8 : 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.13),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.22),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.water_drop_rounded,
+                                      size: 12,
+                                      color: Colors.white70,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        'PERUMDAM TIRTA DARMA AYU',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: isSmallScreen ? 8 : 9,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white
+                                              .withValues(alpha: 0.85),
+                                          letterSpacing: 0.65,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              ValueListenableBuilder<ThemeMode>(
-                valueListenable: ThemeController.instance.themeMode,
-                builder: (context, mode, _) {
-                  final isDark = mode == ThemeMode.dark;
-                  return headerAction(
-                    tooltip: isDark ? 'Mode Terang' : 'Mode Gelap',
-                    onTap: () => ThemeController.instance.setDark(!isDark),
-                    child: Icon(
-                      isDark
-                          ? Icons.light_mode_rounded
-                          : Icons.dark_mode_rounded,
-                      size: isSmallScreen ? 19 : 21,
-                      color: Colors.white,
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(width: 7),
-              headerAction(
-                tooltip: 'Muat ulang',
-                onTap: _refresh,
-                child: Icon(
-                  Icons.refresh_rounded,
-                  size: isSmallScreen ? 20 : 22,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(width: 7),
-              headerAction(
-                child: IconTheme(
-                  data: const IconThemeData(color: Colors.white),
-                  child: NotificationBell(role: UserRole.pegawai, user: widget.user),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: isSmallScreen ? 14 : 18),
-
-          // Kartu profil memakai lebar penuh sehingga nama lengkap dapat
-          // membungkus ke baris berikutnya tanpa terpotong menjadi "...".
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(22),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => ProfileScreen(user: widget.user),
-                ),
-              ),
-              child: Container(
-                width: double.infinity,
-                padding: EdgeInsets.all(isSmallScreen ? 11 : 13),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.09),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.13),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: isSmallScreen ? 48 : 54,
-                      height: isSmallScreen ? 48 : 54,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Colors.white.withValues(alpha: 0.30),
-                            Colors.white.withValues(alpha: 0.12),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.42),
-                          width: 2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.10),
-                            blurRadius: 12,
-                            offset: const Offset(0, 5),
-                          ),
-                        ],
                       ),
-                      child: Text(
-                        initial,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: isSmallScreen ? 19 : 22,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Selamat datang,',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.70),
-                              fontSize: isSmallScreen ? 10.5 : 12,
-                              fontWeight: FontWeight.w500,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            fullName,
-                            softWrap: true,
-                            style: TextStyle(
+                      const SizedBox(width: 8),
+                      ValueListenableBuilder<ThemeMode>(
+                        valueListenable: ThemeController.instance.themeMode,
+                        builder: (context, mode, _) {
+                          final isDark = mode == ThemeMode.dark;
+                          return headerAction(
+                            tooltip: isDark ? 'Mode Terang' : 'Mode Gelap',
+                            onTap: () =>
+                                ThemeController.instance.setDark(!isDark),
+                            child: Icon(
+                              isDark
+                                  ? Icons.light_mode_rounded
+                                  : Icons.dark_mode_rounded,
+                              size: isSmallScreen ? 19 : 21,
                               color: Colors.white,
-                              fontSize: isSmallScreen ? 17 : 20,
-                              height: 1.16,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.25,
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 7),
+                      headerAction(
+                        tooltip: 'Muat ulang',
+                        onTap: _refresh,
+                        child: Icon(
+                          Icons.refresh_rounded,
+                          size: isSmallScreen ? 20 : 22,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      headerAction(
+                        child: IconTheme(
+                          data: const IconThemeData(color: Colors.white),
+                          child: NotificationBell(
+                              role: UserRole.pegawai, user: widget.user),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: isSmallScreen ? 14 : 18),
+
+                  // Kartu profil kaca frosted di dalam header
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(22),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ProfileScreen(user: widget.user),
                             ),
                           ),
-                          const SizedBox(height: 7),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 5,
-                            ),
+                          child: Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.all(isSmallScreen ? 11 : 13),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(9),
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.16),
+                                  Colors.white.withValues(alpha: 0.08),
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.24),
+                              ),
                             ),
                             child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Icon(
-                                  Icons.badge_outlined,
-                                  size: isSmallScreen ? 13 : 14,
-                                  color: Colors.white.withValues(alpha: 0.72),
-                                ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    'NIK ${widget.user.nik}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
+                                Container(
+                                  width: isSmallScreen ? 48 : 54,
+                                  height: isSmallScreen ? 48 : 54,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        Colors.white.withValues(alpha: 0.34),
+                                        Colors.white.withValues(alpha: 0.14),
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
                                       color:
-                                          Colors.white.withValues(alpha: 0.76),
-                                      fontSize: isSmallScreen ? 10 : 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: 0.15,
+                                          Colors.white.withValues(alpha: 0.48),
+                                      width: 1.8,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color:
+                                            Colors.black.withValues(alpha: 0.12),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 5),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Text(
+                                    initial,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: isSmallScreen ? 19 : 22,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Selamat datang,',
+                                        style: TextStyle(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.76),
+                                          fontSize: isSmallScreen ? 10.5 : 12,
+                                          fontWeight: FontWeight.w500,
+                                          letterSpacing: 0.2,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        fullName,
+                                        softWrap: true,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: isSmallScreen ? 17 : 20,
+                                          height: 1.16,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.25,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 7),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 4.5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.14),
+                                          borderRadius:
+                                              BorderRadius.circular(9),
+                                          border: Border.all(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.18),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.badge_outlined,
+                                              size: isSmallScreen ? 13 : 14,
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.80),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Flexible(
+                                              child: Text(
+                                                'NIK ${widget.user.nik}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.86),
+                                                  fontSize:
+                                                      isSmallScreen ? 10 : 11.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  letterSpacing: 0.15,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 22,
+                                  color: Colors.white.withValues(alpha: 0.72),
                                 ),
                               ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 22,
-                      color: Colors.white.withValues(alpha: 0.62),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
-      ),
-    );
+          );
   }
 
   Widget _buildScheduleCard(bool isSmallScreen) {
@@ -694,27 +761,15 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
     final tanggal =
         '$hari, ${now.day.toString().padLeft(2, '0')} ${bulanList[now.month]}';
 
-    return Container(
-      width: double.infinity,
+    final isDark = AppColors.isDark(context);
+
+    return _DashboardGlassSurface(
+      radius: 20,
+      blurSigma: 12,
+      enableBlur: true,
       padding: EdgeInsets.symmetric(
         horizontal: isSmallScreen ? 14.0 : 18.0,
         vertical: isSmallScreen ? 12.0 : 16.0,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: _accent.withValues(alpha: 0.04),
-            blurRadius: 30,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Row(
         children: [
@@ -723,13 +778,16 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  _accent.withValues(alpha: 0.15),
-                  _accent.withValues(alpha: 0.05)
+                  _accent.withValues(alpha: isDark ? 0.28 : 0.18),
+                  _accent.withValues(alpha: isDark ? 0.12 : 0.06),
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: _accent.withValues(alpha: isDark ? 0.34 : 0.22),
+              ),
             ),
             child: const Icon(Icons.calendar_today_rounded,
                 color: _accent, size: 20),
@@ -760,16 +818,19 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
             decoration: BoxDecoration(
-              color: _accent.withValues(alpha: 0.08),
+              color: _accent.withValues(alpha: isDark ? 0.20 : 0.10),
               borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: _accent.withValues(alpha: isDark ? 0.34 : 0.22),
+              ),
             ),
             child: const Text(
               'Libur',
               style: TextStyle(
                 fontSize: 10,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: _accent,
               ),
             ),
@@ -781,121 +842,137 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
 
   Widget _buildAttendanceSection(
       AttendanceSummary summary, bool isSmallScreen) {
-    if (ThemeController.instance.isV2) {
-      // ==================== BENTO GRID LAYOUT V2 ====================
-      final totalHari = summary.hadir + summary.telat + summary.izin;
-      final totalHadir = summary.hadir + summary.telat;
-      final persentaseHadir =
-          totalHari > 0 ? ((totalHadir / totalHari) * 100).round() : 0;
-      final progressValue =
-          totalHari > 0 ? (totalHadir / totalHari) : 0.0;
+    final isDark = AppColors.isDark(context);
+    final isWide = MediaQuery.of(context).size.width > 640;
 
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.card(context),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: const Color(0xFF0284C7).withValues(alpha: 0.2),
-            width: 1.5,
-          ),
-          boxShadow: AppColors.v2FloatingShadow(context),
-        ),
-        child: Row(
-          children: [
-            // Left Bento Hero Card (Big Gauge Stat)
-            Expanded(
-              flex: 5,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0284C7), Color(0xFF2563EB)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
+    if (ThemeController.instance.isV2) {
+      // ==================== BENTO GRID GLASS V2 ====================
+      final persentaseHadir = summary.persentaseKehadiran;
+      final progressValue = summary.rasioKehadiran;
+
+      return _DashboardGlassSurface(
+        radius: 24,
+        blurSigma: 18,
+        padding: const EdgeInsets.all(14),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Left Bento Hero Card (Gauge Stat)
+              Expanded(
+                flex: isWide ? 4 : 5,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [_navy, Color(0xFF0284C7)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        SizedBox(
-                          width: isSmallScreen ? 54 : 64,
-                          height: isSmallScreen ? 54 : 64,
-                          child: CircularProgressIndicator(
-                            value: progressValue,
-                            strokeWidth: 6,
-                            backgroundColor: Colors.white.withValues(alpha: 0.2),
-                            valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        ),
-                        Text(
-                          '$persentaseHadir%',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: isSmallScreen ? 14 : 17,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.26),
+                      width: 1,
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Tingkat Kehadiran',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.9),
-                        fontSize: isSmallScreen ? 9.5 : 11.0,
-                        fontWeight: FontWeight.w600,
+                    boxShadow: [
+                      BoxShadow(
+                        color: _navy.withValues(alpha: 0.26),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
                       ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox(
+                            width: isSmallScreen ? 54 : 64,
+                            height: isSmallScreen ? 54 : 64,
+                            child: CircularProgressIndicator(
+                              value: progressValue,
+                              strokeWidth: 6,
+                              strokeCap: StrokeCap.round,
+                              backgroundColor:
+                                  Colors.white.withValues(alpha: 0.20),
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                  Colors.white),
+                            ),
+                          ),
+                          Text(
+                            '$persentaseHadir%',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: isSmallScreen ? 14 : 17,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Tingkat Kehadiran',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          fontSize: isSmallScreen ? 9.5 : 11.0,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Right Column Stacked Bento Cards
+              Expanded(
+                flex: isWide ? 7 : 6,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _buildV2BentoItem(
+                      label: 'Hadir',
+                      count: summary.hadir,
+                      color: const Color(0xFF10B981),
+                      badgeTextColor: isDark
+                          ? const Color(0xFF6EE7B7)
+                          : const Color(0xFF047857),
+                      icon: Icons.check_circle_rounded,
+                      isSmallScreen: isSmallScreen,
+                      isDark: isDark,
+                    ),
+                    const SizedBox(height: 8),
+                    _buildV2BentoItem(
+                      label: 'Telat',
+                      count: summary.telat,
+                      color: const Color(0xFFF59E0B),
+                      badgeTextColor: isDark
+                          ? const Color(0xFFFCD34D)
+                          : const Color(0xFFB45309),
+                      icon: Icons.warning_amber_rounded,
+                      isSmallScreen: isSmallScreen,
+                      isDark: isDark,
+                    ),
+                    const SizedBox(height: 8),
+                    _buildV2BentoItem(
+                      label: 'Izin',
+                      count: summary.izin,
+                      color: const Color(0xFFEF4444),
+                      badgeTextColor: isDark
+                          ? const Color(0xFFFCA5A5)
+                          : const Color(0xFFB91C1C),
+                      icon: Icons.cancel_rounded,
+                      isSmallScreen: isSmallScreen,
+                      isDark: isDark,
                     ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            // Right Column Stacked Bento Cards
-            Expanded(
-              flex: 6,
-              child: Column(
-                children: [
-                  _buildV2BentoItem(
-                    label: 'Hadir',
-                    count: summary.hadir,
-                    color: const Color(0xFF10B981),
-                    icon: Icons.check_circle_rounded,
-                    isSmallScreen: isSmallScreen,
-                  ),
-                  const SizedBox(height: 8),
-                  _buildV2BentoItem(
-                    label: 'Telat',
-                    count: summary.telat,
-                    color: const Color(0xFFF59E0B),
-                    icon: Icons.warning_amber_rounded,
-                    isSmallScreen: isSmallScreen,
-                  ),
-                  const SizedBox(height: 8),
-                  _buildV2BentoItem(
-                    label: 'Izin',
-                    count: summary.izin,
-                    color: const Color(0xFFEF4444),
-                    icon: Icons.cancel_rounded,
-                    isSmallScreen: isSmallScreen,
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -932,16 +1009,23 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
     required String label,
     required int count,
     required Color color,
+    required Color badgeTextColor,
     required IconData icon,
     required bool isSmallScreen,
+    required bool isDark,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: isDark
+            ? color.withValues(alpha: 0.12)
+            : Color.alphaBlend(
+                color.withValues(alpha: 0.08),
+                Colors.white.withValues(alpha: 0.72),
+              ),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: color.withValues(alpha: 0.25),
+          color: color.withValues(alpha: isDark ? 0.28 : 0.24),
         ),
       ),
       child: Row(
@@ -959,17 +1043,20 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
             decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(10),
+              color: color.withValues(alpha: isDark ? 0.22 : 0.15),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: color.withValues(alpha: isDark ? 0.36 : 0.28),
+              ),
             ),
             child: Text(
               '$count Hari',
               style: TextStyle(
-                color: Colors.white,
+                color: badgeTextColor,
                 fontSize: isSmallScreen ? 9.5 : 11,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -982,19 +1069,10 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
     final maxVal = [summary.hadir, summary.telat, summary.izin]
         .reduce((a, b) => a > b ? a : b);
 
-    return Container(
+    return _DashboardGlassSurface(
+      radius: 20,
+      blurSigma: 14,
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1077,20 +1155,10 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
 
   Widget _buildStatChip(
       String label, String value, Color color, IconData icon) {
-    return Container(
-      width: double.infinity,
+    return _DashboardGlassSurface(
+      radius: 16,
+      blurSigma: 12,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
       child: Row(
         children: [
           Icon(icon, color: color, size: 16),
@@ -1124,84 +1192,92 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
   }
 
   Widget _buildInfoBanner(AttendanceSummary summary, bool isSmallScreen) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: _openAbsensiDetail,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(
-            horizontal: isSmallScreen ? 12.0 : 16.0,
-            vertical: isSmallScreen ? 12.0 : 14.0,
-          ),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: AppColors.isDark(context)
-                  ? [const Color(0xFF16283A), const Color(0xFF15303C)]
-                  : [const Color(0xFFE4F1FB), const Color(0xFFEAF5FB)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+    final isDark = AppColors.isDark(context);
+
+    return _DashboardGlassSurface(
+      radius: 18,
+      blurSigma: 14,
+      lightColors: [
+        const Color(0xFFE0F2FE).withValues(alpha: 0.74),
+        Colors.white.withValues(alpha: 0.68),
+      ],
+      darkColors: [
+        const Color(0xFF15283C).withValues(alpha: 0.80),
+        const Color(0xFF132234).withValues(alpha: 0.74),
+      ],
+      lightBorderColor: Colors.white.withValues(alpha: 0.90),
+      darkBorderColor: _accent.withValues(alpha: 0.28),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _openAbsensiDetail,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isSmallScreen ? 12.0 : 16.0,
+              vertical: isSmallScreen ? 12.0 : 14.0,
             ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: _accent.withValues(alpha: 0.1)),
-            boxShadow: [
-              BoxShadow(
-                color: _accent.withValues(alpha: 0.05),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                margin: const EdgeInsets.only(top: 1),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [_accent, _navy],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  margin: const EdgeInsets.only(top: 1),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [_accent, _navy],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.28),
+                    ),
                   ),
-                  shape: BoxShape.circle,
+                  child: const Icon(Icons.info_outline_rounded,
+                      color: Colors.white, size: 14),
                 ),
-                child: const Icon(Icons.info_outline_rounded,
-                    color: Colors.white, size: 14),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Hanya ${summary.telat} kali Telat dan ${summary.izin} kali Izin bulan ini',
-                      style: TextStyle(
-                        fontSize: isSmallScreen ? 11.0 : 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary(context),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        !summary.hasData && summary.totalCatatan == 0
+                            ? 'Belum ada data absensi periode ${summary.bulanLabel}'
+                            : (summary.telat == 0 && summary.izin == 0
+                                ? 'Tidak ada Telat & Izin pada ${summary.bulanLabel}'
+                                : '${summary.telat} kali Telat dan ${summary.izin} kali Izin · ${summary.bulanLabel}'),
+                        style: TextStyle(
+                          fontSize: isSmallScreen ? 11.0 : 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary(context),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Kehadiranmu sudah baik, pertahankan terus!',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: _accent,
+                      const SizedBox(height: 2),
+                      Text(
+                        summary.hasData &&
+                                summary.telat == 0 &&
+                                summary.izin == 0
+                            ? 'Kehadiranmu sudah baik, pertahankan terus!'
+                            : 'Ketuk untuk melihat rincian keterlambatan per periode',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? const Color(0xFF38BDF8) : _accent,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child:
-                    Icon(Icons.chevron_right_rounded, color: _accent, size: 18),
-              ),
-            ],
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Icon(Icons.chevron_right_rounded,
+                      color: _accent, size: 18),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1217,18 +1293,18 @@ class _PegawaiDashboardState extends State<PegawaiDashboard> {
           return FloatingNavBar(
             currentIndex: _bottomNavIndex,
             onTap: _onBottomNavTap,
-            items: [
-              const FloatingNavItem(
+            items: const [
+              FloatingNavItem(
                 icon: Icons.grid_view_rounded,
                 selectedIcon: Icons.grid_view_rounded,
                 label: 'Beranda',
               ),
-              const FloatingNavItem(
+              FloatingNavItem(
                 icon: Icons.fact_check_outlined,
                 selectedIcon: Icons.fact_check_rounded,
                 label: 'Kelola Pengaduan',
               ),
-              const FloatingNavItem(
+              FloatingNavItem(
                 icon: Icons.person_outline_rounded,
                 selectedIcon: Icons.person_rounded,
                 label: 'Profil',
@@ -1370,6 +1446,7 @@ class _QuickMenuCircleState extends State<_QuickMenuCircle>
   late final AnimationController _entranceCtrl;
   late final Animation<double> _fade;
   late final Animation<Offset> _slide;
+  Timer? _entranceTimer;
   bool _pressed = false;
 
   @override
@@ -1377,33 +1454,33 @@ class _QuickMenuCircleState extends State<_QuickMenuCircle>
     super.initState();
     _entranceCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 420),
+      duration: const Duration(milliseconds: 360),
     );
     _fade = CurvedAnimation(parent: _entranceCtrl, curve: Curves.easeOut);
     _slide = Tween<Offset>(
-      begin: const Offset(0, 0.18),
+      begin: const Offset(0, 0.12),
       end: Offset.zero,
     ).animate(
         CurvedAnimation(parent: _entranceCtrl, curve: Curves.easeOutCubic));
 
-    // Animasi masuk bertahap (staggered) berdasarkan posisi ikon di grid,
-    // sehingga menu muncul satu-persatu alih-alih sekaligus.
-    Future.delayed(Duration(milliseconds: 60 * widget.index), () {
+    _entranceTimer = Timer(Duration(milliseconds: 40 * widget.index), () {
       if (mounted) _entranceCtrl.forward();
     });
   }
 
   @override
   void dispose() {
+    _entranceTimer?.cancel();
     _entranceCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final iconSize = widget.isSmallScreen ? 18.0 : 26.0;
-    final fontSize = widget.isSmallScreen ? 9.0 : 11.0;
-    final containerSize = widget.isSmallScreen ? 42.0 : 60.0;
+    final iconSize = widget.isSmallScreen ? 18.0 : 25.0;
+    final fontSize = widget.isSmallScreen ? 9.5 : 11.0;
+    final containerSize = widget.isSmallScreen ? 42.0 : 56.0;
+    final cardRadius = ThemeController.instance.isV2 ? 20.0 : 16.0;
 
     return FadeTransition(
       opacity: _fade,
@@ -1416,81 +1493,59 @@ class _QuickMenuCircleState extends State<_QuickMenuCircle>
           onTapUp: (_) => setState(() => _pressed = false),
           onTapCancel: () => setState(() => _pressed = false),
           child: AnimatedScale(
-            scale: _pressed ? 0.93 : 1.0,
+            scale: _pressed ? 0.94 : 1.0,
             duration: const Duration(milliseconds: 120),
             curve: Curves.easeOut,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: EdgeInsets.all(widget.isSmallScreen ? 8 : 12),
-              decoration: BoxDecoration(
-                color: AppColors.card(context),
-                borderRadius: BorderRadius.circular(ThemeController.instance.isV2 ? 22 : 16),
-                boxShadow: ThemeController.instance.isV2
-                    ? AppColors.v2FloatingShadow(context)
-                    : [
-                        BoxShadow(
-                          color:
-                              Colors.black.withValues(alpha: _pressed ? 0.03 : 0.06),
-                          blurRadius: _pressed ? 8 : 16,
-                          offset: const Offset(0, 6),
-                        ),
-                        BoxShadow(
-                          color: _accent.withValues(alpha: 0.04),
-                          blurRadius: 20,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                border: Border.all(
-                  color: ThemeController.instance.isV2
-                      ? _accent.withValues(alpha: 0.2)
-                      : AppColors.divider(context),
-                  width: ThemeController.instance.isV2 ? 1.5 : 1,
-                ),
+            child: _DashboardGlassSurface(
+              radius: cardRadius,
+              blurSigma: 14,
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.isSmallScreen ? 6 : 8,
+                vertical: widget.isSmallScreen ? 8 : 10,
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: 1),
-                    duration: const Duration(milliseconds: 500),
-                    curve: Curves.elasticOut,
-                    builder: (context, value, child) => Transform.scale(
-                      scale: value,
-                      child: child,
-                    ),
-                    child: Container(
-                      width: containerSize,
-                      height: containerSize,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [_accent, _navy],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: _accent.withValues(alpha: 0.3),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
+                  Container(
+                    width: containerSize,
+                    height: containerSize,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [_accent, _navy],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                      child: Icon(widget.item.icon,
-                          color: Colors.white, size: iconSize),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.28),
+                        width: 1.2,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _accent.withValues(alpha: 0.26),
+                          blurRadius: 12,
+                          offset: const Offset(0, 5),
+                        ),
+                      ],
                     ),
+                    child: Icon(widget.item.icon,
+                        color: Colors.white, size: iconSize),
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    widget.item.label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: fontSize,
-                      fontWeight: FontWeight.w600,
-                      height: 1.2,
-                      color: AppColors.textPrimary(context),
+                  SizedBox(height: widget.isSmallScreen ? 7 : 8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        widget.item.label,
+                        textAlign: TextAlign.center,
+                        maxLines: 3,
+                        style: TextStyle(
+                          fontSize: fontSize,
+                          fontWeight: FontWeight.w600,
+                          height: 1.18,
+                          color: AppColors.textPrimary(context),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -1499,6 +1554,99 @@ class _QuickMenuCircleState extends State<_QuickMenuCircle>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Wadah kartu frosted glass reusable untuk seluruh komponen Beranda.
+class _DashboardGlassSurface extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  final double blurSigma;
+  final bool enableBlur;
+  final EdgeInsetsGeometry? padding;
+  final List<Color>? lightColors;
+  final List<Color>? darkColors;
+  final Color? lightBorderColor;
+  final Color? darkBorderColor;
+
+  const _DashboardGlassSurface({
+    required this.child,
+    this.radius = 20,
+    this.blurSigma = 12,
+    this.enableBlur = false,
+    this.padding,
+    this.lightColors,
+    this.darkColors,
+    this.lightBorderColor,
+    this.darkBorderColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final innerPanel = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? (darkColors ??
+                  [
+                    const Color(0xFF172235).withValues(alpha: 0.78),
+                    const Color(0xFF101829).withValues(alpha: 0.72),
+                  ])
+              : (lightColors ??
+                  [
+                    Colors.white.withValues(alpha: 0.80),
+                    const Color(0xFFF0F9FF).withValues(alpha: 0.68),
+                  ]),
+        ),
+        border: Border.all(
+          color: isDark
+              ? (darkBorderColor ?? Colors.white.withValues(alpha: 0.14))
+              : (lightBorderColor ?? Colors.white.withValues(alpha: 0.90)),
+          width: 1.2,
+        ),
+      ),
+      child: child,
+    );
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: [
+          BoxShadow(
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.36)
+                : const Color(0xFF0D2C6E).withValues(alpha: 0.08),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+          BoxShadow(
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.18)
+                : const Color(0xFF0284C7).withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: enableBlur
+          ? RepaintBoundary(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(radius),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+                  child: innerPanel,
+                ),
+              ),
+            )
+          : innerPanel,
     );
   }
 }

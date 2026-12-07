@@ -1,58 +1,13 @@
 import 'package:flutter/material.dart';
-import '../../models/pegawai_data.dart';
-import '../../services/api_service.dart';
+import '../../models/absensi_service.dart';
+import '../../theme/app_colors.dart';
+import '../../widgets/absensi_rekap_card.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
+import 'absensi_detail_screen.dart';
 
-/// Ambil ringkasan kehadiran bulan berjalan milik pegawai yang sedang
-/// login dari API Laravel lokal. Kalau belum ada data untuk
-/// bulan ini, kembalikan ringkasan kosong (0/0/0) supaya UI tetap tampil
-/// rapi tanpa error.
-Future<AttendanceSummary> _fetchAttendanceBulanIni() async {
-  final now = DateTime.now();
-
-  const bulanList = [
-    '',
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
-  final labelBulanIni = '${bulanList[now.month]} ${now.year}';
-
-  try {
-    final res = await ApiService.getAbsensi();
-    if (res['success'] == true && res['summary'] != null) {
-      final s = res['summary'];
-      return AttendanceSummary(
-        bulanLabel: (s['bulan_label'] ?? labelBulanIni) as String,
-        hadir: (s['hadir'] ?? 0) as int,
-        telat: (s['telat'] ?? 0) as int,
-        izin: (s['izin'] ?? 0) as int,
-      );
-    }
-  } catch (e) {
-    debugPrint('Error fetch attendance from ApiService: $e');
-  }
-
-  return AttendanceSummary(
-    bulanLabel: labelBulanIni,
-    hadir: 0,
-    telat: 0,
-    izin: 0,
-  );
-}
-
-/// Halaman Absensi — ringkasan kehadiran bulan berjalan (Hadir / Telat /
-/// Izin) dalam bentuk kartu statistik, mengikuti palet & pola desain
-/// halaman fitur lain (FeatureScaffold + InfoCard).
+/// Halaman Absensi — ringkasan kehadiran periode terbaru (Hadir / Telat /
+/// Izin) serta rincian SET Absensi SIMPEG Web bila tersedia.
 class AbsensiScreen extends StatefulWidget {
   const AbsensiScreen({super.key});
 
@@ -61,26 +16,34 @@ class AbsensiScreen extends StatefulWidget {
 }
 
 class _AbsensiScreenState extends State<AbsensiScreen> {
-  late Future<AttendanceSummary> _future;
+  late Future<AbsensiOverview> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _fetchAttendanceBulanIni();
+    _future = AbsensiService.fetchOverview();
   }
 
   Future<void> _refresh() async {
-    setState(() => _future = _fetchAttendanceBulanIni());
+    setState(() => _future = AbsensiService.fetchOverview());
     await _future;
+  }
+
+  void _openRincianPeriode() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const AbsensiDetailScreen()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isSmallScreen = MediaQuery.of(context).size.width < 400;
+
     return FeatureScaffold(
       title: 'Absensi',
-      subtitle: 'Rekap kehadiran bulan ini',
+      subtitle: 'Rekap kehadiran terbaru',
       icon: Icons.fact_check_rounded,
-      child: FutureBuilder<AttendanceSummary>(
+      child: FutureBuilder<AbsensiOverview>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -89,21 +52,40 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
           if (snapshot.hasError) {
             return Center(
               child: Padding(
-                padding: const EdgeInsets.all(40),
-                child: Text(
-                  'Gagal memuat data absensi: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat data absensi: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ),
             );
           }
 
-          final summary = snapshot.data!;
-          final totalHariKerja = summary.hadir + summary.telat + summary.izin;
-          final persenHadir = totalHariKerja == 0
-              ? 0
-              : ((summary.hadir / totalHariKerja) * 100).round();
+          final overview = snapshot.data!;
+          final summary = overview.summary;
+          final webPeriods =
+              overview.rekapBulanan.where((r) => r.fromWebRekap).toList();
+          final persenHadir = summary.persentaseKehadiran;
+          final hasRecord = summary.hasData || summary.totalCatatan > 0;
+
+          final String catatanText;
+          if (!hasRecord) {
+            catatanText =
+                'Belum ada data absensi untuk periode ${summary.bulanLabel}.';
+          } else if (summary.isWebRekap) {
+            catatanText =
+                'Data kehadiran diambil langsung dari rekap SET Absensi SIMPEG Web periode ${summary.bulanLabel}.';
+          } else {
+            catatanText =
+                'Data kehadiran dihitung dari catatan presensi harian periode ${summary.bulanLabel}.';
+          }
 
           return RefreshIndicator(
             onRefresh: _refresh,
@@ -112,24 +94,47 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
               children: [
                 InfoCard(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Tingkat Kehadiran',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF7F8C8D),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Tingkat Kehadiran',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textSecondary(context),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  summary.hariKerja > 0
+                                      ? '${summary.bulanLabel} · ${summary.hadir}/${summary.hariKerja} hari kerja'
+                                      : 'Periode: ${summary.bulanLabel}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textSecondary(context),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
                             '$persenHadir%',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: FeatureScaffold.navy,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary(context),
                             ),
                           ),
                         ],
@@ -138,13 +143,11 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: LinearProgressIndicator(
-                          value: totalHariKerja == 0
-                              ? 0
-                              : summary.hadir / totalHariKerja,
+                          value: summary.rasioKehadiran,
                           minHeight: 10,
-                          backgroundColor: const Color(0xFFEDF1F5),
+                          backgroundColor: AppColors.divider(context),
                           valueColor:
-                              const AlwaysStoppedAnimation(Color(0xFF27AE60)),
+                              const AlwaysStoppedAnimation(Color(0xFF16A34A)),
                         ),
                       ),
                     ],
@@ -158,7 +161,7 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                         label: 'Hadir',
                         value: '${summary.hadir}',
                         icon: Icons.check_circle_rounded,
-                        color: const Color(0xFF27AE60),
+                        color: const Color(0xFF16A34A),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -167,7 +170,7 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                         label: 'Telat',
                         value: '${summary.telat}',
                         icon: Icons.watch_later_rounded,
-                        color: const Color(0xFFE67E22),
+                        color: const Color(0xFFD97706),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -176,36 +179,55 @@ class _AbsensiScreenState extends State<AbsensiScreen> {
                         label: 'Izin',
                         value: '${summary.izin}',
                         icon: Icons.event_busy_rounded,
-                        color: const Color(0xFF2E86AB),
+                        color: FeatureScaffold.accent,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                const Text(
-                  'CATATAN',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF8B98A9),
-                    letterSpacing: 0.6,
+                if (webPeriods.isNotEmpty) ...[
+                  const SizedBox(height: 22),
+                  const GlassSectionLabel('RINCIAN SET ABSENSI TERBARU'),
+                  const SizedBox(height: 10),
+                  AbsensiRekapCard(
+                    data: webPeriods.first,
+                    isSmallScreen: isSmallScreen,
                   ),
-                ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _openRincianPeriode,
+                      icon: const Icon(Icons.history_rounded, size: 17),
+                      label: Text(
+                        webPeriods.length > 1
+                            ? 'Lihat Semua Periode (${webPeriods.length})'
+                            : 'Lihat Rincian per Periode',
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                const GlassSectionLabel('CATATAN'),
                 const SizedBox(height: 10),
                 InfoCard(
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline_rounded,
-                          color: FeatureScaffold.accent, size: 20),
+                      const GlassIconBox(
+                        icon: Icons.info_outline_rounded,
+                        color: FeatureScaffold.accent,
+                        size: 36,
+                        iconSize: 18,
+                        borderRadius: 11,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          totalHariKerja == 0
-                              ? 'Belum ada data absensi untuk bulan ini.'
-                              : 'Data absensi harian rinci akan tampil di sini setelah '
-                                  'terhubung dengan sistem presensi (mesin fingerprint/API).',
+                          catatanText,
                           style: TextStyle(
-                              fontSize: 12.5, color: Colors.grey[600]),
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: AppColors.textSecondary(context),
+                          ),
                         ),
                       ),
                     ],
@@ -239,28 +261,35 @@ class _StatCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
       child: Column(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 18),
+          GlassIconBox(
+            icon: icon,
+            color: color,
+            size: 38,
+            iconSize: 19,
+            borderRadius: 12,
           ),
           const SizedBox(height: 8),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1B2733),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary(context),
+              ),
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary(context),
+            ),
           ),
         ],
       ),

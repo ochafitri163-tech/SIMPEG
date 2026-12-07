@@ -3,8 +3,10 @@ import '../../models/pengaduan_model.dart';
 import '../../models/pengaduan_service.dart';
 import '../../models/user_role.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/lampiran_helper.dart';
 import '../../widgets/pegawai_picker_sheet.dart';
 import '../../widgets/konfirmasi_dialog.dart';
+import '../../widgets/glass_ui.dart';
 import '../shared/surat_detail_pengaduan_screen.dart';
 
 /// Halaman detail satu pengaduan. Panel aksi di bagian bawah BERUBAH
@@ -127,62 +129,68 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
     return showDialog<Map<String, String>>(
       context: context,
       builder: (context) {
-        return AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(judul,
-              style:
-                  const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label1,
-                    style: const TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: c1,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10)),
+        return OnWidgetDispose(
+          onDispose: () {
+            c1.dispose();
+            c2.dispose();
+          },
+          child: AlertDialog(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Text(judul,
+                style:
+                    const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold)),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label1,
+                      style: const TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: c1,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                Text(label2,
-                    style: const TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: c2,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                  const SizedBox(height: 14),
+                  Text(label2,
+                      style: const TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: c2,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: accent),
+                onPressed: () {
+                  if (c1.text.trim().isEmpty || c2.text.trim().isEmpty) return;
+                  Navigator.pop(context, {
+                    'field1': c1.text.trim(),
+                    'field2': c2.text.trim(),
+                  });
+                },
+                child: const Text('Kirim', style: TextStyle(color: Colors.white)),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: accent),
-              onPressed: () {
-                if (c1.text.trim().isEmpty || c2.text.trim().isEmpty) return;
-                Navigator.pop(context, {
-                  'field1': c1.text.trim(),
-                  'field2': c2.text.trim(),
-                });
-              },
-              child: const Text('Kirim', style: TextStyle(color: Colors.white)),
-            ),
-          ],
         );
       },
     );
@@ -191,28 +199,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
   Future<Eksekutor?> _dialogPilihEksekutor(
       {required String judul,
       List<Eksekutor> opsi = const [Eksekutor.kadiv, Eksekutor.tpdpk]}) async {
-    return showModalBottomSheet<Eksekutor>(
+    return showGlassModalBottomSheet<Eksekutor>(
       context: context,
-      backgroundColor: AppColors.card(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return SafeArea(
+      builder: (ctx) {
+        return GlassBottomSheetSurface(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE0E4E9),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
+              const GlassSheetDragHandle(margin: EdgeInsets.only(bottom: 10)),
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(judul,
                     style: const TextStyle(
                         fontSize: 14.5,
@@ -225,9 +222,8 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                       color: accent),
                   title: Text(e.label,
                       style: TextStyle(fontSize: 13.5, color: labelDark)),
-                  onTap: () => Navigator.pop(context, e),
+                  onTap: () => Navigator.pop(ctx, e),
                 ),
-              const SizedBox(height: 8),
             ],
           ),
         );
@@ -271,6 +267,16 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                       _buildSectionTitle('Foto Bukti', isSmallScreen),
                       const SizedBox(height: 10),
                       _buildFotoBukti(p, isSmallScreen),
+                      const SizedBox(height: 18),
+                    ],
+                    if (p.dokumenPendukung.isNotEmpty ||
+                        p.videoBukti.isNotEmpty ||
+                        p.voiceNote.isNotEmpty ||
+                        (p.fileSuratPutusan != null &&
+                            p.fileSuratPutusan!.trim().isNotEmpty)) ...[
+                      _buildSectionTitle('Lampiran Berkas', isSmallScreen),
+                      const SizedBox(height: 10),
+                      _buildLampiranBerkas(p, isSmallScreen),
                       const SizedBox(height: 18),
                     ],
                     _buildSectionTitle('Riwayat Status', isSmallScreen),
@@ -536,23 +542,117 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
         itemCount: p.fotoBukti.length,
         separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (context, i) {
-          return ClipRRect(
+          final url = p.fotoBukti[i];
+          return InkWell(
             borderRadius: BorderRadius.circular(14),
-            child: Image.network(
-              p.fotoBukti[i],
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Container(
+            onTap: () => LampiranHelper.bukaLampiran(
+              context,
+              url,
+              fallbackName: 'Foto_Bukti_${i + 1}',
+              forceImage: true,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: LampiranHelper.buildImageWidget(
+                url,
                 width: size,
                 height: size,
-                color: AppColors.card(context),
-                child: Icon(Icons.broken_image_outlined, color: hintGrey),
+                fit: BoxFit.cover,
+                errorBuilder: (context) => Container(
+                  width: size,
+                  height: size,
+                  color: AppColors.card(context),
+                  child: Icon(Icons.broken_image_outlined, color: hintGrey),
+                ),
               ),
             ),
           );
         },
       ),
+    );
+  }
+
+  Widget _buildLampiranBerkas(Pengaduan p, bool isSmallScreen) {
+    final items = <(String, String, IconData)>[
+      for (int i = 0; i < p.dokumenPendukung.length; i++)
+        (
+          LampiranHelper.extractFileName(
+            p.dokumenPendukung[i],
+            fallback: 'Dokumen_${i + 1}',
+          ),
+          p.dokumenPendukung[i],
+          Icons.attach_file_rounded,
+        ),
+      for (int i = 0; i < p.videoBukti.length; i++)
+        (
+          LampiranHelper.extractFileName(
+            p.videoBukti[i],
+            fallback: 'Video_${i + 1}',
+          ),
+          p.videoBukti[i],
+          Icons.videocam_rounded,
+        ),
+      for (int i = 0; i < p.voiceNote.length; i++)
+        (
+          LampiranHelper.extractFileName(
+            p.voiceNote[i],
+            fallback: 'Voice_Note_${i + 1}',
+          ),
+          p.voiceNote[i],
+          Icons.mic_rounded,
+        ),
+      if (p.fileSuratPutusan != null && p.fileSuratPutusan!.trim().isNotEmpty)
+        (
+          LampiranHelper.extractFileName(
+            p.fileSuratPutusan!,
+            fallback: 'Surat_Putusan_Sanksi',
+          ),
+          p.fileSuratPutusan!,
+          Icons.gavel_rounded,
+        ),
+    ];
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final item in items)
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => LampiranHelper.bukaLampiran(
+              context,
+              item.$2,
+              fallbackName: item.$1,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: accent.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(item.$3, size: 15, color: accent),
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 200),
+                    child: Text(
+                      item.$1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: isSmallScreen ? 11.0 : 12.0,
+                        color: accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -803,8 +903,18 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                       judul: 'Catatan Penugasan (opsional)',
                       hint: 'Catatan untuk para eksekutor...',
                     );
-                    if (!res.isConfirmed) return;
+                    if (!res.isConfirmed || !mounted) return;
                     final names = selectedList.map((e) => e.name).join(', ');
+                    final setuju = await showKonfirmasiDialog(
+                      context: context,
+                      judul: 'Konfirmasi Penugasan Eksekutor',
+                      pesan:
+                          'Apakah Anda yakin ingin menugaskan $names sebagai eksekutor investigasi pengaduan No. ${p.nomorPengaduan}?',
+                      labelKonfirmasi: 'Ya, Tugaskan',
+                      warnaKonfirmasi: accent,
+                      iconHeader: Icons.person_search_rounded,
+                    );
+                    if (!setuju) return;
                     await _jalankan(
                       () => PengaduanService.reviewDanPilihEksekutor(
                         pengaduanId: p.supabaseId!,
@@ -869,9 +979,12 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
             );
           },
         );
-      } else if (p.status == PengaduanStatus.menungguDirutTahap2) {
+      } else if (p.status == PengaduanStatus.menungguDirutTahap2 ||
+          p.status == PengaduanStatus.menungguDirutTahap3) {
         panel = _panelTerimaTolak(
-          judul: 'Persetujuan Tahap 2 — Hasil Investigasi Diterima?',
+          judul: p.dirutMenungguTahap3
+              ? 'Persetujuan Tahap 3 — Hasil Peninjauan Kembali Diterima?'
+              : 'Persetujuan Tahap 2 — Hasil Investigasi Diterima?',
           onTerima: () => _jalankan(
             () => PengaduanService.direksiTahap2Aksi(
               pengaduanId: p.supabaseId!,
@@ -905,14 +1018,26 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
         panel = _panelPilihEksekutor(
           judul: 'Pilih Eksekutor Tindak Lanjut',
           opsi: const [Eksekutor.kspi, Eksekutor.tpdpk],
-          onPilih: (e) => _jalankan(
-            () => PengaduanService.pilihEksekutorTindakLanjut(
-              pengaduanId: p.supabaseId!,
-              oleh: oleh,
-              eksekutor: e,
-            ),
-            sukses: 'Eksekutor tindak lanjut ditentukan: ${e.label}.',
-          ),
+          onPilih: (e) async {
+            final setuju = await showKonfirmasiDialog(
+              context: context,
+              judul: 'Konfirmasi Eksekutor Tindak Lanjut',
+              pesan:
+                  'Apakah Anda yakin memilih ${e.label} sebagai eksekutor tindak lanjut pengaduan No. ${p.nomorPengaduan}?',
+              labelKonfirmasi: 'Ya, Tetapkan',
+              warnaKonfirmasi: accent,
+              iconHeader: Icons.flag_rounded,
+            );
+            if (!setuju) return;
+            await _jalankan(
+              () => PengaduanService.pilihEksekutorTindakLanjut(
+                pengaduanId: p.supabaseId!,
+                oleh: oleh,
+                eksekutor: e,
+              ),
+              sukses: 'Eksekutor tindak lanjut ditentukan: ${e.label}.',
+            );
+          },
         );
       }
     } else if (role == UserRole.sdm) {
@@ -932,7 +1057,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                         final res = await _dialogCatatan(
                           judul: 'Catatan Penyelesaian (opsional)',
                         );
-                        if (!res.isConfirmed) return;
+                        if (!res.isConfirmed || !mounted) return;
+                        final setuju = await showKonfirmasiDialog(
+                          context: context,
+                          judul: 'Konfirmasi Penyelesaian SDM',
+                          pesan:
+                              'Apakah Anda yakin ingin menandai pengaduan No. ${p.nomorPengaduan} ini selesai?',
+                          labelKonfirmasi: 'Ya, Selesaikan',
+                          warnaKonfirmasi: green,
+                          iconHeader: Icons.task_alt_rounded,
+                        );
+                        if (!setuju) return;
                         await _jalankan(
                           () => PengaduanService.sdmSelesaikan(
                             pengaduanId: p.supabaseId!,
@@ -1101,7 +1236,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                       label1: 'Hasil Investigasi',
                       label2: 'Surat Rekomendasi',
                     );
-                    if (hasil == null) return;
+                    if (hasil == null || !mounted) return;
+                    final setuju = await showKonfirmasiDialog(
+                      context: context,
+                      judul: 'Konfirmasi Kirim Hasil Investigasi',
+                      pesan:
+                          'Apakah Anda yakin ingin mengirim hasil investigasi pengaduan No. ${p.nomorPengaduan} ke Direksi?',
+                      labelKonfirmasi: 'Ya, Kirim',
+                      warnaKonfirmasi: accent,
+                      iconHeader: Icons.send_rounded,
+                    );
+                    if (!setuju) return;
                     await _jalankan(
                       () => PengaduanService.kirimHasilInvestigasi(
                         pengaduanId: p.supabaseId!,
@@ -1144,7 +1289,17 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
                       judul: 'Catatan Tindak Lanjut',
                       hint: 'Jelaskan tindak lanjut yang sudah dijalankan...',
                     );
-                    if (!res.isConfirmed) return;
+                    if (!res.isConfirmed || !mounted) return;
+                    final setuju = await showKonfirmasiDialog(
+                      context: context,
+                      judul: 'Konfirmasi Tindak Lanjut Selesai',
+                      pesan:
+                          'Apakah Anda yakin ingin menandai tindak lanjut pengaduan No. ${p.nomorPengaduan} ini selesai?',
+                      labelKonfirmasi: 'Ya, Selesaikan',
+                      warnaKonfirmasi: green,
+                      iconHeader: Icons.flag_rounded,
+                    );
+                    if (!setuju) return;
                     await _jalankan(
                       () => PengaduanService.selesaikanTindakLanjut(
                         pengaduanId: p.supabaseId!,

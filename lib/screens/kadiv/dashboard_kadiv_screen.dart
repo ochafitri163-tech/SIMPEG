@@ -4,15 +4,14 @@ import '../../models/pengaduan_model.dart';
 import '../../models/pengaduan_service.dart';
 import '../../models/user_role.dart';
 import '../../widgets/role_guard.dart';
-import '../../widgets/notification_bell.dart';
 import '../shared/detail_pengaduan_screen.dart';
-import '../shared/riwayat_pengaduan_screen.dart';
-import '../shared/surat_detail_pengaduan_screen.dart';
 
 import '../../theme/app_colors.dart';
 import '../../widgets/konfirmasi_dialog.dart';
+import '../../widgets/glass_ui.dart';
 import '../../widgets/media_lampiran_picker.dart';
-import '../../services/theme_controller.dart';
+import '../../widgets/pengumuman_card.dart';
+import '../../widgets/role_task_glass.dart';
 import '../../services/api_service.dart';
 /// Dashboard untuk role Kadiv Kategori — Tahap 3 & Tahap 4 (fungsional).
 /// Data pengaduan diambil dari Supabase lewat [PengaduanService], semua
@@ -53,6 +52,11 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
   void initState() {
     super.initState();
     _future = _muat();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        periksaDanTampilkanPopupPengumuman(context, widget.user.role);
+      }
+    });
   }
 
   /// Kotak masuk dibatasi sesuai divisi Kadiv yang login: Kadiv
@@ -111,49 +115,25 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
     const opsiKategori = ['Pelanggaran Administrasi', 'Pelanggaran Teknik'];
     final divisiSaya = widget.user.divisiKadiv;
     final catatanController = TextEditingController();
+    String catatanText = '';
     String? errorCatatan;
 
-    final aksi = await showModalBottomSheet<String>(
+    final aksi = await showGlassStatefulSheet<String>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final divisiKategori = divisiKadivDariKategori(kategoriPilihan);
-            final pindahDivisi = divisiSaya != null &&
-                divisiKategori != null &&
-                divisiKategori != divisiSaya;
+      builder: (ctx, setSheetState) {
+        final divisiKategori = divisiKadivDariKategori(kategoriPilihan);
+        final pindahDivisi = divisiSaya != null &&
+            divisiKategori != null &&
+            divisiKategori != divisiSaya;
 
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom,
-              ),
-              child: Container(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(ctx).size.height * 0.88,
-                ),
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-                decoration: BoxDecoration(
-                  color: AppColors.card(context),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: AppColors.divider(context),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
+        return OnWidgetDispose(
+          onDispose: catatanController.dispose,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const GlassSheetDragHandle(),
                     const Text('Tinjau & Verifikasi Pengaduan',
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
@@ -199,14 +179,12 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                           setSheetState(() => errorCatatan = null);
                         }
                       },
-                      decoration: InputDecoration(
+                      decoration: roleGlassInputDecoration(
+                        ctx,
                         labelText: pindahDivisi
-                            ? 'Alasan pengalihan kategori (opsional)'
+                            ? 'Alasan pengalihan kategori (wajib)'
                             : 'Catatan verifikasi (wajib jika ditolak)',
                         errorText: errorCatatan,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
                       ),
                     ),
                     if (errorCatatan != null) ...[
@@ -215,9 +193,9 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE74C3C).withOpacity(0.08),
+                          color: const Color(0xFFE74C3C).withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE74C3C).withOpacity(0.4)),
+                          border: Border.all(color: const Color(0xFFE74C3C).withValues(alpha: 0.4)),
                         ),
                         child: Row(
                           children: [
@@ -243,21 +221,29 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                         width: double.infinity,
                         child: ElevatedButton.icon(
                           onPressed: () async {
+                            if (catatanController.text.trim().isEmpty) {
+                              setSheetState(() {
+                                errorCatatan =
+                                    'Alasan pengalihan wajib diisi pada catatan.';
+                              });
+                              return;
+                            }
                             final setuju = await showKonfirmasiDialog(
                               context: context,
                               judul: 'Konfirmasi Pengalihan',
                               pesan:
-                                  'Apakah Anda yakin ingin mengalihkan pengaduan No. ${p.nomorPengaduan} ke ${divisiKategori?.label ?? "divisi lain"}?',
+                                  'Apakah Anda yakin ingin mengalihkan pengaduan No. ${p.nomorPengaduan} ke ${divisiKategori.label}?',
                               labelKonfirmasi: 'Ya, Alihkan',
                               warnaKonfirmasi: const Color(0xFFE67E22),
                               iconHeader: Icons.swap_horiz_rounded,
                             );
                             if (setuju && ctx.mounted) {
+                              catatanText = catatanController.text.trim();
                               Navigator.pop(ctx, 'alihkan');
                             }
                           },
                           icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                          label: Text('Alihkan ke ${divisiKategori?.label ?? "Divisi Lain"}'),
+                          label: Text('Alihkan ke ${divisiKategori.label}'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFE67E22),
                             foregroundColor: Colors.white,
@@ -290,6 +276,7 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                                   iconHeader: Icons.cancel_outlined,
                                 );
                                 if (setuju && ctx.mounted) {
+                                  catatanText = catatanController.text.trim();
                                   Navigator.pop(ctx, 'tolak');
                                 }
                               },
@@ -319,6 +306,7 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                                   iconHeader: Icons.check_circle_outline,
                                 );
                                 if (setuju && ctx.mounted) {
+                                  catatanText = catatanController.text.trim();
                                   Navigator.pop(ctx, 'terima');
                                 }
                               },
@@ -340,9 +328,6 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                   ],
                 ),
               ),
-            ),
-          );
-          },
         );
       },
     );
@@ -358,7 +343,7 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
           oleh: widget.user.name,
           kategoriBaru: kategoriPilihan,
           nomorPengaduan: p.nomorPengaduan,
-          catatan: catatanController.text.trim().isEmpty ? null : catatanController.text.trim(),
+          catatan: catatanText.isEmpty ? null : catatanText,
         );
         if (!mounted) return;
         _showSnack('${p.nomorPengaduan} dialihkan ke kategori $kategoriPilihan.', const Color(0xFFE67E22));
@@ -369,7 +354,7 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
           pengaduanId: id,
           oleh: widget.user.name,
           keputusan: keputusan,
-          catatan: catatanController.text.trim().isEmpty ? null : catatanController.text.trim(),
+          catatan: catatanText.isEmpty ? null : catatanText,
           kategoriBaru: kategoriBaru,
         );
         if (!mounted) return;
@@ -389,46 +374,26 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
   Future<void> _bukaKirimHasil(Pengaduan p) async {
     final hasilController = TextEditingController();
     final rekomendasiController = TextEditingController();
+    String hasilText = '';
+    String rekomendasiText = '';
     String kesimpulanInvestigasi = p.kesimpulanInvestigasi ?? 'terbukti';
     final mediaController = MediaLampiranController();
     String? errorKirim;
 
-    final ok = await showModalBottomSheet<bool>(
+    final ok = await showGlassStatefulSheet<bool>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom,
-              ),
-              child: Container(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(ctx).size.height * 0.88,
-                ),
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-                decoration: BoxDecoration(
-                  color: AppColors.card(context),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          margin: const EdgeInsets.only(bottom: 16),
-                          decoration: BoxDecoration(
-                            color: AppColors.divider(context),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
+      builder: (ctx, setSheetState) {
+        return OnWidgetDispose(
+          onDispose: () {
+            hasilController.dispose();
+            rekomendasiController.dispose();
+          },
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const GlassSheetDragHandle(),
                       const Text('Kirim Hasil Investigasi',
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 4),
@@ -454,7 +419,7 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                                 padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
                                 decoration: BoxDecoration(
                                   color: kesimpulanInvestigasi == 'terbukti'
-                                      ? const Color(0xFFE74C3C).withOpacity(0.1)
+                                      ? const Color(0xFFE74C3C).withValues(alpha: 0.1)
                                       : AppColors.surfaceMuted(context),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
@@ -486,7 +451,7 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                                 padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
                                 decoration: BoxDecoration(
                                   color: kesimpulanInvestigasi == 'tidak_terbukti'
-                                      ? const Color(0xFF0284C7).withOpacity(0.1)
+                                      ? const Color(0xFF0284C7).withValues(alpha: 0.1)
                                       : AppColors.surfaceMuted(context),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
@@ -548,8 +513,8 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                             border: Border.all(
                                 color: const Color(0xFFE74C3C).withValues(alpha: 0.4)),
                           ),
-                          child: Row(
-                            children: const [
+                          child: const Row(
+                            children: [
                               Icon(Icons.warning_amber_rounded,
                                   color: Color(0xFFE74C3C), size: 18),
                               SizedBox(width: 8),
@@ -581,9 +546,10 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                       TextField(
                         controller: hasilController,
                         maxLines: 3,
-                        decoration: InputDecoration(
-                          labelText: 'Catatan temuan investigasi / fakta lapangan',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        decoration: roleGlassInputDecoration(
+                          ctx,
+                          labelText:
+                              'Catatan temuan investigasi / fakta lapangan',
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -631,9 +597,9 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                             setSheetState(() => errorKirim = null);
                           }
                         },
-                        decoration: InputDecoration(
+                        decoration: roleGlassInputDecoration(
+                          ctx,
                           labelText: 'Surat rekomendasi ke Dirut',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                       ),
                       if (errorKirim != null) ...[
@@ -651,7 +617,7 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                             children: [
                               const Icon(Icons.warning_amber_rounded,
                                   color: Color(0xFFE74C3C), size: 18),
-                              SizedBox(width: 8),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   errorKirim!,
@@ -693,6 +659,8 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                                   const Color(0xFFE74C3C));
                               return;
                             }
+                            hasilText = hasilController.text.trim();
+                            rekomendasiText = rekomendasiController.text.trim();
                             Navigator.pop(ctx, true);
                           },
                           icon: const Icon(Icons.send_rounded, size: 18),
@@ -708,9 +676,6 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                     ],
                   ),
                 ),
-              ),
-            );
-          },
         );
       },
     );
@@ -736,12 +701,12 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
         pengaduanId: id,
         oleh: widget.user.name,
         role: UserRole.kadivKategori,
-        hasil: hasilController.text.trim().isEmpty
+        hasil: hasilText.isEmpty
             ? (kesimpulanInvestigasi == 'terbukti'
                 ? 'Terbukti bersalah berdasarkan bukti terlampir.'
                 : 'Tidak terbukti berdasarkan bukti terlampir.')
-            : hasilController.text.trim(),
-        rekomendasi: rekomendasiController.text.trim(),
+            : hasilText,
+        rekomendasi: rekomendasiText,
         kesimpulanInvestigasi: kesimpulanInvestigasi,
         foto: mediaController.foto,
         video: mediaController.video,
@@ -759,37 +724,19 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
 
   Future<void> _bukaSelesaikanTindakLanjut(Pengaduan p) async {
     final catatanController = TextEditingController();
+    String catatanText = '';
 
-    final konfirmasi = await showModalBottomSheet<bool>(
+    final konfirmasi = await showGlassStatefulSheet<bool>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          child: Container(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(ctx).size.height * 0.88,
-            ),
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-            decoration: BoxDecoration(
-              color: AppColors.card(context),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                        color: AppColors.divider(context),
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
+      builder: (ctx, _) {
+        return OnWidgetDispose(
+          onDispose: catatanController.dispose,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const GlassSheetDragHandle(),
                   const Text('Selesaikan Tindak Lanjut',
                       style:
                           TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -821,17 +768,19 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                   TextField(
                     controller: catatanController,
                     maxLines: 3,
-                    decoration: InputDecoration(
+                    decoration: roleGlassInputDecoration(
+                      ctx,
                       labelText: 'Keterangan penyelesaian (opsional)',
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
                   const SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
-                      onPressed: () => Navigator.pop(ctx, true),
+                      onPressed: () {
+                        catatanText = catatanController.text.trim();
+                        Navigator.pop(ctx, true);
+                      },
                       icon: const Icon(Icons.task_alt_rounded, size: 18),
                       label: const Text('Tandai Selesai'),
                       style: ElevatedButton.styleFrom(
@@ -846,7 +795,6 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                 ],
               ),
             ),
-          ),
         );
       },
     );
@@ -872,9 +820,7 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
         pengaduanId: id,
         oleh: widget.user.name,
         role: UserRole.kadivKategori,
-        catatan: catatanController.text.trim().isEmpty
-            ? null
-            : catatanController.text.trim(),
+        catatan: catatanText.isEmpty ? null : catatanText,
       );
 
       // Beri tahu pelapor asli (bukan seluruh role pegawai) bahwa
@@ -906,71 +852,70 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
       user: widget.user,
       allowedRoles: const [UserRole.kadivKategori],
       child: Scaffold(
-        backgroundColor: AppColors.pageBackground(context),
+        backgroundColor: roleGlassScaffoldBackground(context),
         // Header & kartu profil sekarang ikut discroll dalam satu ListView
         // (tidak lagi sticky), dan kartu profil diletakkan dalam Stack agar
         // selalu tampil di depan header biru (tidak lagi ketimpa/clip).
-        body: FutureBuilder<List<Pengaduan>>(
-          future: _future,
-          builder: (context, snapshot) {
-            Widget content;
+        body: GlassAtmosphere(
+          child: FutureBuilder<List<Pengaduan>>(
+            future: _future,
+            builder: (context, snapshot) {
+              Widget content;
 
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              content = const Padding(
-                padding: EdgeInsets.only(top: 80),
-                child: Center(child: CircularProgressIndicator()),
-              );
-            } else if (snapshot.hasError) {
-              content = Padding(
-                padding: const EdgeInsets.all(40),
-                child: Text(
-                  'Gagal memuat data: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textSecondary(context), fontSize: 13),
-                ),
-              );
-            } else {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                content = const Padding(
+                  padding: EdgeInsets.only(top: 80),
+                  child: Center(child: CircularProgressIndicator(color: _accent)),
+                );
+              } else if (snapshot.hasError) {
+                content = GlassSurface(
+                  width: double.infinity,
+                  enableBlur: true,
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    'Gagal memuat data: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
+                    ),
+                  ),
+                );
+              } else {
               final semua = List<Pengaduan>.from(snapshot.data ?? [])
                 ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
-              final menungguVerifikasi = semua
-                  .where((p) => p.status == PengaduanStatus.menungguKadiv)
-                  .where((p) => widget.user.divisiKadiv == null
-                      ? true
-                      : divisiKadivDariKategori(p.kategori) ==
-                          widget.user.divisiKadiv)
-                  .toList()
-                ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
-              final tindakLanjut = semua
+              final menungguVerifikasiAktif = semua
                   .where((p) =>
-                      p.status == PengaduanStatus.investigasiBerjalan &&
-                      p.eksekutor == Eksekutor.kadiv &&
-                      (widget.user.divisiKadiv == null ||
-                          p.eksekutorDivisiKadiv == null ||
-                          p.eksekutorDivisiKadiv == widget.user.divisiKadiv ||
-                          (p.petugasInvestigasi ?? '').toLowerCase().contains(widget.user.name.toLowerCase()) ||
-                          p.executorId == widget.user.id ||
-                          p.executorId == widget.user.nik))
+                      p.kadivPerluVerifikasi &&
+                      p.kadivCocokDivisiKategori(widget.user))
                   .toList()
                 ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
-              // Riwayat keputusan Kadiv (Terima/Tolak) yang sudah dicatat,
-              // dikelompokkan untuk topbar status "Diterima" / "Ditolak".
-              // Kedua kelompok ini SAMA-SAMA sudah/sedang ditinjau ulang
-              // oleh KSPI — keputusan Kadiv hanya dicatat, bukan final.
-              final keputusanKadivSaya = semua
-                  .where((p) => p.keputusanKadiv != null)
-                  .where((p) => widget.user.divisiKadiv == null
-                      ? true
-                      : divisiKadivDariKategori(p.kategori) ==
-                              widget.user.divisiKadiv ||
-                          p.kategoriDivisi != null)
+              final menungguVerifikasiCluster = urutkanClusterPengaduan(
+                semua.where((p) => p.kadivMasukClusterVerifikasi(widget.user)),
+                (p) => p.kadivPerluVerifikasi,
+              );
+              final investigasiAktif = semua
+                  .where((p) =>
+                      p.kadivSedangInvestigasiAktif(widget.user) ||
+                      p.kadivPerluTindakLanjut(widget.user))
                   .toList()
                 ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
-              final diterimaKadiv = keputusanKadivSaya
-                  .where((p) => p.keputusanKadiv == Keputusan.terima)
+              final investigasiCluster = urutkanClusterPengaduan(
+                semua.where((p) => p.kadivMasukClusterInvestigasi(widget.user)),
+                (p) =>
+                    p.kadivSedangInvestigasiAktif(widget.user) ||
+                    p.kadivPerluTindakLanjut(widget.user),
+              );
+              final diterimaKadiv = semua
+                  .where((p) =>
+                      p.keputusanKadiv == Keputusan.terima &&
+                      p.kadivCocokDivisiKategori(widget.user))
                   .toList()
                 ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
-              final ditolakKadiv = keputusanKadivSaya
-                  .where((p) => p.keputusanKadiv == Keputusan.tolak)
+              final ditolakKadiv = semua
+                  .where((p) =>
+                      p.keputusanKadiv == Keputusan.tolak &&
+                      p.kadivCocokDivisiKategori(widget.user))
                   .toList()
                 ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
               final selesai = semua
@@ -979,6 +924,45 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                       p.status == PengaduanStatus.arsip)
                   .toList()
                 ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
+
+              Widget cardUntukInvestigasi(Pengaduan p) {
+                if (p.kadivSedangInvestigasiAktif(widget.user)) {
+                  return _buildPengaduanCard(
+                    p,
+                    tombolLabel: p.status == PengaduanStatus.revisiInvestigasi
+                        ? 'Kirim Ulang Revisi'
+                        : 'Kirim Hasil Investigasi',
+                    onAksi: () => _bukaKirimHasil(p),
+                  );
+                }
+                if (p.kadivPerluTindakLanjut(widget.user)) {
+                  return _buildPengaduanCard(
+                    p,
+                    tombolLabel: 'Selesaikan Tindak Lanjut',
+                    onAksi: () => _bukaSelesaikanTindakLanjut(p),
+                  );
+                }
+                return _buildPengaduanCard(
+                  p,
+                  tombolLabel: 'Detail',
+                  onAksi: () => _bukaDetail(p),
+                );
+              }
+
+              Widget cardUntukVerifikasi(Pengaduan p) {
+                if (p.kadivPerluVerifikasi) {
+                  return _buildPengaduanCard(
+                    p,
+                    tombolLabel: 'Tinjau & Verifikasi',
+                    onAksi: () => _bukaVerifikasi(p),
+                  );
+                }
+                return _buildPengaduanCard(
+                  p,
+                  tombolLabel: 'Detail',
+                  onAksi: () => _bukaDetail(p),
+                );
+              }
 
               Widget listContent;
               switch (_clusterFilter) {
@@ -989,24 +973,20 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                     listContent = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (menungguVerifikasi.isNotEmpty) ...[
-                          _buildSectionTitle('PENGADUAN MASUK — MENUNGGU VERIFIKASI', menungguVerifikasi.length),
+                        if (menungguVerifikasiAktif.isNotEmpty) ...[
+                          _buildSectionTitle('PENGADUAN MASUK — MENUNGGU VERIFIKASI', menungguVerifikasiAktif.length),
                           const SizedBox(height: 10),
-                          ...menungguVerifikasi.map((p) => _buildPengaduanCard(
+                          ...menungguVerifikasiAktif.map((p) => _buildPengaduanCard(
                                 p,
                                 tombolLabel: 'Tinjau & Verifikasi',
                                 onAksi: () => _bukaVerifikasi(p),
                               )),
                           const SizedBox(height: 16),
                         ],
-                        if (tindakLanjut.isNotEmpty) ...[
-                          _buildSectionTitle('INVESTIGASI DITUGASKAN', tindakLanjut.length),
+                        if (investigasiAktif.isNotEmpty) ...[
+                          _buildSectionTitle('INVESTIGASI / TINDAK LANJUT DITUGASKAN', investigasiAktif.length),
                           const SizedBox(height: 10),
-                          ...tindakLanjut.map((p) => _buildPengaduanCard(
-                                p,
-                                tombolLabel: 'Kirim Hasil Investigasi',
-                                onAksi: () => _bukaKirimHasil(p),
-                              )),
+                          ...investigasiAktif.map(cardUntukInvestigasi),
                           const SizedBox(height: 16),
                         ],
                         if (diterimaKadiv.isNotEmpty) ...[
@@ -1043,25 +1023,21 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                   }
                   break;
                 case _KadivClusterFilter.menungguVerifikasi:
-                  listContent = menungguVerifikasi.isEmpty
-                      ? _buildEmptyState('Tidak ada pengaduan yang menunggu verifikasi.')
+                  listContent = menungguVerifikasiCluster.isEmpty
+                      ? _buildEmptyState('Tidak ada pengaduan pada cluster verifikasi Kadiv.')
                       : Column(
-                          children: menungguVerifikasi.map((p) => _buildPengaduanCard(
-                                p,
-                                tombolLabel: 'Tinjau & Verifikasi',
-                                onAksi: () => _bukaVerifikasi(p),
-                              )).toList(),
+                          children: menungguVerifikasiCluster
+                              .map(cardUntukVerifikasi)
+                              .toList(),
                         );
                   break;
                 case _KadivClusterFilter.investigasi:
-                  listContent = tindakLanjut.isEmpty
+                  listContent = investigasiCluster.isEmpty
                       ? _buildEmptyState('Tidak ada investigasi yang ditugaskan ke Anda.')
                       : Column(
-                          children: tindakLanjut.map((p) => _buildPengaduanCard(
-                                p,
-                                tombolLabel: 'Kirim Hasil Investigasi',
-                                onAksi: () => _bukaKirimHasil(p),
-                              )).toList(),
+                          children: investigasiCluster
+                              .map(cardUntukInvestigasi)
+                              .toList(),
                         );
                   break;
                 case _KadivClusterFilter.diterima:
@@ -1104,8 +1080,8 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                 children: [
                   _buildClusterBar(
                     countSemua: semua.length,
-                    countMenunggu: menungguVerifikasi.length,
-                    countInvestigasi: tindakLanjut.length,
+                    countMenunggu: menungguVerifikasiCluster.length,
+                    countInvestigasi: investigasiCluster.length,
                     countDiterima: diterimaKadiv.length,
                     countDitolak: ditolakKadiv.length,
                     countSelesai: selesai.length,
@@ -1148,279 +1124,35 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
                 ),
               ),
             );
-          },
+            },
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildTopHeader(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 400;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        isSmallScreen ? 16.0 : 20.0,
-        MediaQuery.of(context).padding.top + (isSmallScreen ? 10.0 : 14.0),
-        isSmallScreen ? 12.0 : 16.0,
-        isSmallScreen ? 40.0 : 56.0,
-      ),
-      decoration: BoxDecoration(
-        color: _navy,
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: _navy.withValues(alpha: 0.2),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              if (widget.showBackButton)
-                IconButton(
-                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                  tooltip: 'Kembali',
-                  onPressed: () => Navigator.maybePop(context),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Text(
-                    'KADIV',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.history_rounded, color: Colors.white),
-                tooltip: 'Riwayat Pengaduan',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => RiwayatPengaduanScreen(user: widget.user),
-                  ),
-                ),
-              ),
-              ValueListenableBuilder<ThemeMode>(
-                valueListenable: ThemeController.instance.themeMode,
-                builder: (context, mode, _) {
-                  final isDark = mode == ThemeMode.dark;
-                  return IconButton(
-                    icon: Icon(
-                      isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                      color: Colors.white,
-                    ),
-                    tooltip: isDark ? 'Mode Terang' : 'Mode Gelap',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => ThemeController.instance.setDark(!isDark),
-                  );
-                },
-              ),
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-                tooltip: 'Muat ulang',
-                visualDensity: VisualDensity.compact,
-                onPressed: _refresh,
-              ),
-              IconTheme(
-                data: const IconThemeData(color: Colors.white),
-                child: NotificationBell(role: UserRole.kadivKategori, user: widget.user),
-              ),
-              IconButton(
-                icon: const Icon(Icons.logout_rounded, color: Colors.white),
-                tooltip: 'Keluar',
-                visualDensity: VisualDensity.compact,
-                onPressed: _logout,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Tugas Verifikasi & Eksekusi',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: isSmallScreen ? 20.0 : 23.0,
-              fontWeight: FontWeight.bold,
-              letterSpacing: -0.3,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Verifikasi & kelola pengaduan divisimu',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: isSmallScreen ? 12.0 : 13.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildTopHeader(BuildContext context) => RoleGlassTopHeader(
+        user: widget.user,
+        notificationRole: UserRole.kadivKategori,
+        title: 'Tugas Verifikasi & Eksekusi',
+        subtitle: 'Verifikasi & kelola pengaduan divisimu',
+        roleBadge: 'KADIV',
+        showBackButton: widget.showBackButton,
+        onRefresh: _refresh,
+        onLogout: _logout,
+      );
 
-  /// Kartu putih profil pengguna yang "mengambang" di atas header navy —
-  /// ukuran, radius, dan bayangannya meniru persis kartu jadwal
-  /// ("Selasa, 04 Agustus") pada dashboard pegawai, agar temanya konsisten.
-  Widget _buildProfileCard(int jumlahMasuk) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 400;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: isSmallScreen ? 14.0 : 18.0,
-        vertical: isSmallScreen ? 12.0 : 16.0,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: _accent.withValues(alpha: 0.04),
-            blurRadius: 30,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: isSmallScreen ? 42.0 : 46.0,
-            height: isSmallScreen ? 42.0 : 46.0,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [_navy, _accent],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              shape: BoxShape.circle,
-              image: widget.user.fotoUrl != null
-                  ? DecorationImage(
-                      image: NetworkImage(widget.user.fotoUrl!),
-                      fit: BoxFit.cover,
-                    )
-                  : null,
-            ),
-            child: widget.user.fotoUrl != null
-                ? null
-                : Text(
-                    widget.user.initials,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: isSmallScreen ? 14.0 : 16.0,
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.user.name,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 12.5 : 14.0,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary(context),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${widget.user.role.label} · ${widget.user.jabatan}',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: _accent.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('$jumlahMasuk',
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary(context))),
-                const Text('Masuk',
-                    style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: _accent)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  /// Kartu kaca profil pengguna yang "mengambang" di atas header navy —
+  /// menjaga konsistensi kartu jadwal pada dashboard pegawai.
+  Widget _buildProfileCard(int jumlahMasuk) => RoleGlassProfileCard(
+        user: widget.user,
+        roleLabel: widget.user.role.label,
+        count: jumlahMasuk,
+        countLabel: 'Masuk',
+      );
 
-  Widget _buildSectionTitle(String text, int count) {
-    return Row(
-      children: [
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
-            color: AppColors.textSecondary(context),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
-          decoration: BoxDecoration(
-            color: _accent.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            '$count',
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              color: _accent,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildSectionTitle(String text, int count) =>
+      RoleGlassSectionTitle(title: text, count: count);
 
   Widget _buildClusterBar({
     required int countSemua,
@@ -1430,251 +1162,68 @@ class _DashboardKadivScreenState extends State<DashboardKadivScreen> {
     required int countDitolak,
     required int countSelesai,
   }) {
-    final items = [
-      (filter: _KadivClusterFilter.semua, label: 'Semua', count: countSemua, icon: Icons.grid_view_rounded),
-      (filter: _KadivClusterFilter.menungguVerifikasi, label: 'Menunggu Verifikasi', count: countMenunggu, icon: Icons.hourglass_top_rounded),
-      (filter: _KadivClusterFilter.investigasi, label: 'Investigasi', count: countInvestigasi, icon: Icons.search_rounded),
-      (filter: _KadivClusterFilter.diterima, label: 'Diterima', count: countDiterima, icon: Icons.check_circle_outline_rounded),
-      (filter: _KadivClusterFilter.ditolak, label: 'Ditolak', count: countDitolak, icon: Icons.highlight_off_rounded),
-      (filter: _KadivClusterFilter.selesai, label: 'Selesai & Arsip', count: countSelesai, icon: Icons.task_alt_rounded),
-    ];
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 16),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: items.map((c) {
-            final isSelected = _clusterFilter == c.filter;
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: InkWell(
-                onTap: () => setState(() => _clusterFilter = c.filter),
-                borderRadius: BorderRadius.circular(14),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: isSelected ? _navy : AppColors.card(context),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isSelected ? _navy : AppColors.divider(context),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      if (isSelected)
-                        BoxShadow(
-                          color: _navy.withValues(alpha: 0.28),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        )
-                      else
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        c.icon,
-                        size: 14,
-                        color: isSelected ? Colors.white : AppColors.textSecondary(context),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        c.label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                          color: isSelected ? Colors.white : AppColors.textPrimary(context),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? Colors.white.withValues(alpha: 0.22)
-                              : AppColors.surfaceMuted(context),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '${c.count}',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: isSelected ? Colors.white : AppColors.textSecondary(context),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
+    return RoleGlassClusterBar<_KadivClusterFilter>(
+      selected: _clusterFilter,
+      onSelected: (filter) => setState(() => _clusterFilter = filter),
+      items: [
+        RoleClusterChipItem(
+          value: _KadivClusterFilter.semua,
+          label: 'Semua',
+          count: countSemua,
+          icon: Icons.grid_view_rounded,
         ),
-      ),
+        RoleClusterChipItem(
+          value: _KadivClusterFilter.menungguVerifikasi,
+          label: 'Menunggu Verifikasi',
+          count: countMenunggu,
+          icon: Icons.hourglass_top_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _KadivClusterFilter.investigasi,
+          label: 'Investigasi',
+          count: countInvestigasi,
+          icon: Icons.search_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _KadivClusterFilter.diterima,
+          label: 'Diterima',
+          count: countDiterima,
+          icon: Icons.check_circle_outline_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _KadivClusterFilter.ditolak,
+          label: 'Ditolak',
+          count: countDitolak,
+          icon: Icons.highlight_off_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _KadivClusterFilter.selesai,
+          label: 'Selesai & Arsip',
+          count: countSelesai,
+          icon: Icons.task_alt_rounded,
+        ),
+      ],
     );
   }
 
-  Widget _buildEmptyState(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 40),
-      alignment: Alignment.center,
-      child: Column(
-        children: [
-          Icon(Icons.inbox_rounded, size: 48, color: AppColors.divider(context)),
-          const SizedBox(height: 10),
-          Text(text, style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary(context))),
-        ],
-      ),
-    );
-  }
+  Widget _buildEmptyState(String text) =>
+      RoleGlassEmptyState(text: text, compact: false);
 
   Widget _buildPengaduanCard(
     Pengaduan p, {
     required String tombolLabel,
     required VoidCallback onAksi,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 3)),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(p.nomorPengaduan,
-                      style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: _accent)),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: p.status.color.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(p.status.label,
-                      style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: p.status.color)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(p.judul,
-                style: const TextStyle(
-                    fontSize: 13.5, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text(
-              'Pelapor: ${p.anonim ? "Anonim" : p.namaPegawai}',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary(context)),
-            ),
-            const SizedBox(height: 2),
-            Text(
-                'Kategori: ${p.kategori} · ${formatTanggalJam(p.tanggalPengaduan)}',
-                style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary(context))),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      final id = p.supabaseId;
-                      if (id == null) return;
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => SuratDetailPengaduanScreen(
-                            user: widget.user,
-                            pengaduanId: id,
-                            initialPengaduan: p,
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.description_outlined, size: 16),
-                    label: const Text('Surat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _navy,
-                      side: const BorderSide(color: _navy),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      final id = p.supabaseId;
-                      if (id == null) return;
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PengaduanDetailScreen(
-                              user: widget.user, pengaduanId: id),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.visibility_outlined, size: 16),
-                    label: const Text('Detail', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _navy,
-                      side: const BorderSide(color: _navy),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (tombolLabel != 'Detail') ...[
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: onAksi,
-                  icon: const Icon(Icons.fact_check_rounded, size: 16),
-                  label: Text(tombolLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _navy,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9)),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+    return RoleGlassPengaduanCard(
+      pengaduan: p,
+      user: widget.user,
+      infoLines: [
+        'Pelapor: ${p.anonim ? "Anonim" : p.namaPegawai}',
+        'Kategori: ${p.kategori} · ${formatTanggalJam(p.tanggalPengaduan)}',
+      ],
+      actionLabel: tombolLabel,
+      actionIcon: Icons.fact_check_rounded,
+      onAksi: tombolLabel == 'Detail' ? null : onAksi,
     );
   }
 }

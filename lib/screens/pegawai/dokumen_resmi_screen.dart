@@ -9,6 +9,9 @@ import '../../models/dokumen_service.dart';
 import '../../models/user_role.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/lampiran_helper.dart';
+import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 
 /// Custom Painter untuk menggambar border putus-putus (dashed border)
 /// persis seperti CSS `border: 1px dashed #CBD5E1;` pada Web SIMPEG.
@@ -104,7 +107,7 @@ class _DokumenResmiScreenState extends State<DokumenResmiScreen> {
     var url = rawUrl.trim();
 
     final baseUri = Uri.tryParse(ApiService.baseUrl);
-    final baseOrigin = baseUri != null ? '${baseUri.scheme}://${baseUri.host}:${baseUri.port}' : '';
+    final baseOrigin = baseUri?.origin ?? '';
 
     if (url.startsWith('/')) {
       return '$baseOrigin$url';
@@ -112,47 +115,43 @@ class _DokumenResmiScreenState extends State<DokumenResmiScreen> {
 
     final uri = Uri.tryParse(url);
     if (uri != null && baseUri != null) {
-      if ((uri.host == '127.0.0.1' || uri.host == 'localhost') && (baseUri.host != '127.0.0.1' && baseUri.host != 'localhost')) {
-        return uri.replace(host: baseUri.host, port: baseUri.port).toString();
+      final query = uri.hasQuery ? '?${uri.query}' : '';
+      final fragment = uri.hasFragment ? '#${uri.fragment}' : '';
+
+      if (uri.host == '127.0.0.1' || uri.host == 'localhost') {
+        if (baseUri.host != '127.0.0.1' && baseUri.host != 'localhost') {
+          return '$baseOrigin${uri.path}$query$fragment';
+        }
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          final targetPort = baseUri.hasPort ? ':${baseUri.port}' : '';
+          return '${baseUri.scheme}://10.0.2.2$targetPort${uri.path}$query$fragment';
+        }
       }
-      if (defaultTargetPlatform == TargetPlatform.android && (uri.host == '127.0.0.1' || uri.host == 'localhost')) {
-        final targetHost = (baseUri.host != '127.0.0.1' && baseUri.host != 'localhost') ? baseUri.host : '10.0.2.2';
-        return uri.replace(host: targetHost, port: baseUri.port).toString();
+
+      if (baseUri.scheme == 'https' &&
+          uri.scheme == 'http' &&
+          uri.host == baseUri.host) {
+        return '$baseOrigin${uri.path}$query$fragment';
       }
     }
 
     return url;
   }
 
-  /// Membuat daftar URL kandidat (LAN, Emulator, Localhost) untuk menjamin konektivitas
+  /// Membuat daftar URL kandidat melalui host API aktif
   List<String> _buildCandidateUrls(DokumenKepegawaian d) {
     final urls = <String>[];
-    const lanHost = '192.168.110.74:8000';
-    const emuHost = '10.0.2.2:8000';
-    const localHost = '127.0.0.1:8000';
-
-    final hosts = [lanHost, emuHost, localHost];
 
     // 1. Download API endpoint
     if (d.id > 0) {
       urls.add('${ApiService.baseUrl}/dokumen/${d.id}/download');
-      for (final h in hosts) {
-        urls.add('http://$h/api/v1/dokumen/${d.id}/download');
-      }
     }
 
-    // 2. Direct static file URL
-    if (d.fileUrl.isNotEmpty && d.fileUrl != '#') {
+    // 2. Direct static file URL (non-data URI)
+    if (d.fileUrl.isNotEmpty &&
+        d.fileUrl != '#' &&
+        !d.fileUrl.trim().toLowerCase().startsWith('data:')) {
       urls.add(_resolveFileUrl(d.fileUrl));
-      final uri = Uri.tryParse(d.fileUrl);
-      if (uri != null) {
-        for (final h in hosts) {
-          final parts = h.split(':');
-          final host = parts[0];
-          final port = parts.length > 1 ? int.tryParse(parts[1]) : 8000;
-          urls.add(uri.replace(host: host, port: port).toString());
-        }
-      }
     }
 
     final seen = <String>{};
@@ -161,13 +160,22 @@ class _DokumenResmiScreenState extends State<DokumenResmiScreen> {
 
   /// Mengambil bytes file dari server atau fallback menghasilkan PDF resmi on-device
   Future<Uint8List> _fetchOrGenerateBytes(DokumenKepegawaian d) async {
+    final decoded = LampiranHelper.tryDecodeDataUri(d.fileUrl);
+    if (decoded != null && decoded.bytes.isNotEmpty) {
+      return decoded.bytes;
+    }
+
     final candidateUrls = _buildCandidateUrls(d);
+    final token = await ApiService.getAuthToken();
+    final headers = token.isNotEmpty
+        ? <String, String>{'Authorization': 'Bearer $token'}
+        : null;
 
     for (final fetchUrl in candidateUrls) {
       try {
         final response = await http
-            .get(Uri.parse(fetchUrl))
-            .timeout(const Duration(seconds: 3));
+            .get(Uri.parse(fetchUrl), headers: headers)
+            .timeout(const Duration(seconds: 5));
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
           if (response.bodyBytes.length < 300) {
             final text = utf8.decode(response.bodyBytes, allowMalformed: true);
@@ -724,182 +732,90 @@ class _DokumenResmiScreenState extends State<DokumenResmiScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.pageBackground(context),
-      body: Column(
-        children: [
-          // Top Header Bar
-          ClipRRect(
-            child: Container(
-              width: double.infinity,
-              color: navy,
-              child: Stack(
-                clipBehavior: Clip.hardEdge,
-                children: [
-                  Positioned(
-                    right: -40,
-                    top: -30,
-                    child: Container(
-                      width: 140,
-                      height: 140,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.06),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.of(context).padding.top + 12,
-                      left: 20,
-                      right: 20,
-                      bottom: 20,
-                    ),
-                    child: Row(
-                      children: [
-                        InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: () => Navigator.maybePop(context),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(
-                              Icons.chevron_left_rounded,
-                              color: Colors.white,
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Dokumen Surat (SDM)',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Surat Kerja & Surat Diklat resmi dari SDM',
-                                style: TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+    return FeatureScaffold(
+      title: 'Dokumen Surat (SDM)',
+      subtitle: 'Surat Kerja & Surat Diklat resmi dari SDM',
+      icon: Icons.folder_shared_rounded,
+      child: FutureBuilder<List<DokumenKepegawaian>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator(color: docBlue));
+          }
 
-          // Main Card View
-          Expanded(
-            child: FutureBuilder<List<DokumenKepegawaian>>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator(color: docBlue));
-                }
+          final items = snapshot.data ?? const <DokumenKepegawaian>[];
+          final skList = items
+              .where((d) => ['sk', 'surat_kerja'].contains(d.kategori.toLowerCase()))
+              .toList();
+          final diklatList = items
+              .where((d) => ['diklat', 'surat_diklat'].contains(d.kategori.toLowerCase()))
+              .toList();
 
-                final items = snapshot.data ?? const <DokumenKepegawaian>[];
-                final skList = items.where((d) => ['sk', 'surat_kerja'].contains(d.kategori.toLowerCase())).toList();
-                final diklatList = items.where((d) => ['diklat', 'surat_diklat'].contains(d.kategori.toLowerCase())).toList();
+          final sk = skList.isNotEmpty ? skList.first : null;
+          final diklat = diklatList.isNotEmpty ? diklatList.first : null;
 
-                final sk = skList.isNotEmpty ? skList.first : null;
-                final diklat = diklatList.isNotEmpty ? diklatList.first : null;
-
-                return RefreshIndicator(
-                  color: docBlue,
-                  onRefresh: () async => _refresh(),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          return RefreshIndicator(
+            color: docBlue,
+            onRefresh: () async => _refresh(),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              children: [
+                GlassSurface(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  borderRadius: 20,
+                  blurSigma: 14,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Ribbon Card Header
-                      Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: AppColors.card(context),
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: AppColors.cardShadow(context),
-                          border: Border.all(color: AppColors.divider(context)),
+                      Text(
+                        'Dokumen Resmi Pegawai (SDM)',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary(context),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Header Title & Subtitle persis Web
-                            Text(
-                              'Dokumen Resmi Pegawai (SDM)',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary(context),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Surat Kerja & Surat Diklat resmi yang diterbitkan dan diunggah oleh SDM.',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: AppColors.textSecondary(context),
-                                height: 1.35,
-                              ),
-                            ),
-
-                            const SizedBox(height: 20),
-
-                            // Kartu 1: Surat Kerja (SK)
-                            _DocCard(
-                              badgeLabel: 'Surat Kerja (SK)',
-                              badgeBg: const Color(0xFFECFDF5),
-                              badgeBorder: const Color(0xFFA7F3D0),
-                              badgeText: const Color(0xFF047857),
-                              badgeIcon: Icons.description_outlined,
-                              emptyTitle: 'Belum Ada Dokumen SK',
-                              emptySubtitle: 'Surat Keputusan belum diterbitkan atau diunggah oleh SDM.',
-                              dokumen: sk,
-                              onView: (d) => _viewFile(d),
-                              onDownload: (d) => _downloadFile(d),
-                            ),
-
-                            const SizedBox(height: 18),
-
-                            // Kartu 2: Surat Diklat / Pelatihan
-                            _DocCard(
-                              badgeLabel: 'Surat Diklat / Pelatihan',
-                              badgeBg: const Color(0xFFF5F3FF),
-                              badgeBorder: const Color(0xFFDDD6FE),
-                              badgeText: const Color(0xFF6D28D9),
-                              badgeIcon: Icons.school_outlined,
-                              emptyTitle: 'Belum Ada Dokumen Diklat',
-                              emptySubtitle: 'Sertifikat Diklat belum diterbitkan atau diunggah oleh SDM.',
-                              dokumen: diklat,
-                              onView: (d) => _viewFile(d),
-                              onDownload: (d) => _downloadFile(d),
-                            ),
-                          ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Surat Kerja & Surat Diklat resmi yang diterbitkan dan diunggah oleh SDM.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textSecondary(context),
+                          height: 1.35,
                         ),
+                      ),
+                      const SizedBox(height: 18),
+                      _DocCard(
+                        badgeLabel: 'Surat Kerja (SK)',
+                        badgeText: const Color(0xFF047857),
+                        badgeIcon: Icons.description_outlined,
+                        emptyTitle: 'Belum Ada Dokumen SK',
+                        emptySubtitle:
+                            'Surat Keputusan belum diterbitkan atau diunggah oleh SDM.',
+                        dokumen: sk,
+                        onView: (d) => _viewFile(d),
+                        onDownload: (d) => _downloadFile(d),
+                      ),
+                      const SizedBox(height: 16),
+                      _DocCard(
+                        badgeLabel: 'Surat Diklat / Pelatihan',
+                        badgeText: const Color(0xFF6D28D9),
+                        badgeIcon: Icons.school_outlined,
+                        emptyTitle: 'Belum Ada Dokumen Diklat',
+                        emptySubtitle:
+                            'Sertifikat Diklat belum diterbitkan atau diunggah oleh SDM.',
+                        dokumen: diklat,
+                        onView: (d) => _viewFile(d),
+                        onDownload: (d) => _downloadFile(d),
                       ),
                     ],
                   ),
-                );
-              },
+                ),
+              ],
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -908,8 +824,6 @@ class _DokumenResmiScreenState extends State<DokumenResmiScreen> {
 /// Widget Kartu Dokumen (SK & Diklat) yang identik dengan Web SIMPEG
 class _DocCard extends StatelessWidget {
   final String badgeLabel;
-  final Color badgeBg;
-  final Color badgeBorder;
   final Color badgeText;
   final IconData badgeIcon;
   final String emptyTitle;
@@ -920,8 +834,6 @@ class _DocCard extends StatelessWidget {
 
   const _DocCard({
     required this.badgeLabel,
-    required this.badgeBg,
-    required this.badgeBorder,
     required this.badgeText,
     required this.badgeIcon,
     required this.emptyTitle,
@@ -942,192 +854,188 @@ class _DocCard extends StatelessWidget {
     final sub = adaDokumen ? 'No: ${dokumen!.nomor ?? '-'}' : emptySubtitle;
     final tglStr = adaDokumen ? _formatTgl(dokumen!.dibuatPada) : 'Belum terbit';
 
-    final content = Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF192132) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: adaDokumen
-            ? Border.all(
-                color: isDark ? const Color(0xFF28344C) : const Color(0xFFE2E8F0),
-                width: 1,
-              )
-            : null, // border digambar oleh DashedBorderPainter bila kosong
-        boxShadow: adaDokumen
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ]
-            : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Baris Badge Kategori & Tanggal
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: isDark ? badgeText.withValues(alpha: 0.16) : badgeBg,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isDark ? badgeText.withValues(alpha: 0.35) : badgeBorder,
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(badgeIcon, size: 14, color: badgeText),
-                    const SizedBox(width: 6),
-                    Text(
-                      badgeLabel,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: badgeText,
-                      ),
-                    ),
-                  ],
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: badgeText.withValues(alpha: isDark ? 0.20 : 0.12),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: badgeText.withValues(alpha: isDark ? 0.38 : 0.26),
+                  width: 1,
                 ),
               ),
-              Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.calendar_today_outlined,
-                    size: 13,
-                    color: AppColors.textSecondary(context),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    tglStr,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary(context),
-                      fontWeight: FontWeight.w500,
+                  Icon(badgeIcon, size: 14, color: badgeText),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      badgeLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: badgeText,
+                      ),
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
-
-          const SizedBox(height: 14),
-
-          // Judul Dokumen
-          Text(
-            judul,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: adaDokumen ? FontWeight.w700 : FontWeight.w600,
-              color: adaDokumen
-                  ? AppColors.textPrimary(context)
-                  : AppColors.textSecondary(context),
-              height: 1.35,
             ),
-          ),
-
-          const SizedBox(height: 4),
-
-          // Subtitle (No Surat atau Keterangan Belum Diterbitkan)
-          Text(
-            sub,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: AppColors.textSecondary(context),
-              height: 1.35,
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          // Aksi Dokumen (Tombol View File & Download ATAU Status "Belum Tersedia")
-          if (adaDokumen)
             Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // Tombol [View File] persis Web
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => onView(dokumen!),
-                    icon: const Icon(Icons.visibility_outlined, size: 15),
-                    label: const Text(
-                      'View File',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: isDark ? Colors.white70 : const Color(0xFF334155),
-                      side: BorderSide(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
-                        width: 1,
-                      ),
-                      backgroundColor:
-                          isDark ? const Color(0xFF141A29) : const Color(0xFFF8FAFC),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
+                Icon(
+                  Icons.calendar_today_outlined,
+                  size: 13,
+                  color: AppColors.textSecondary(context),
                 ),
-                const SizedBox(width: 10),
-                // Tombol [Download] persis Web
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => onDownload(dokumen!),
-                    icon: const Icon(Icons.download_rounded, size: 15),
-                    label: const Text(
-                      'Download',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: docBlue,
-                      foregroundColor: Colors.white,
-                      elevation: 1,
-                      shadowColor: docBlue.withValues(alpha: 0.35),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
+                const SizedBox(width: 5),
+                Text(
+                  tglStr,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary(context),
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
-            )
-          else
-            // Status Footer saat Belum Ada Dokumen
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Belum Tersedia',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontStyle: FontStyle.italic,
-                  color: AppColors.textSecondary(context),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Text(
+          judul,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: adaDokumen ? FontWeight.w700 : FontWeight.w600,
+            color: adaDokumen
+                ? AppColors.textPrimary(context)
+                : AppColors.textSecondary(context),
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          sub,
+          style: TextStyle(
+            fontSize: 12.5,
+            color: AppColors.textSecondary(context),
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (adaDokumen)
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => onView(dokumen!),
+                  icon: const Icon(Icons.visibility_outlined, size: 15),
+                  label: const Text(
+                    'View File',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor:
+                        isDark ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF1E293B),
+                    side: BorderSide(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.20)
+                          : const Color(0xFF94A3B8).withValues(alpha: 0.45),
+                      width: 1,
+                    ),
+                    backgroundColor: isDark
+                        ? Colors.white.withValues(alpha: 0.06)
+                        : Colors.white.withValues(alpha: 0.65),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11)),
+                  ),
                 ),
               ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => onDownload(dokumen!),
+                  icon: const Icon(Icons.download_rounded, size: 15),
+                  label: const Text(
+                    'Download',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: docBlue,
+                    foregroundColor: Colors.white,
+                    elevation: 1,
+                    shadowColor: docBlue.withValues(alpha: 0.35),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11)),
+                  ),
+                ),
+              ),
+            ],
+          )
+        else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Belum Tersedia',
+              style: TextStyle(
+                fontSize: 12,
+                fontStyle: FontStyle.italic,
+                color: AppColors.textSecondary(context),
+              ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
 
-    // Bila belum ada dokumen, bungkus dengan dashed border & opacity 0.85
     if (!adaDokumen) {
-      return Opacity(
-        opacity: 0.85,
-        child: CustomPaint(
-          painter: DashedBorderPainter(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
-            borderRadius: 14,
-            strokeWidth: 1.2,
+      return CustomPaint(
+        painter: DashedBorderPainter(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.24)
+              : const Color(0xFF94A3B8).withValues(alpha: 0.70),
+          borderRadius: 16,
+          strokeWidth: 1.2,
+        ),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.04)
+                : Colors.white.withValues(alpha: 0.48),
+            borderRadius: BorderRadius.circular(16),
           ),
-          child: content,
+          child: body,
         ),
       );
     }
 
-    return content;
+    return GlassSurface(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      borderRadius: 16,
+      blurSigma: 12,
+      child: body,
+    );
   }
 
   String _formatTgl(DateTime d) {

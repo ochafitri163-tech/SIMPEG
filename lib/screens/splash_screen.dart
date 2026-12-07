@@ -1,10 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../login_screen.dart';
 import '../models/user_role.dart';
 import '../services/api_service.dart';
+import '../services/notification_nav_helper.dart';
 import '../services/onesignal_service.dart';
 import '../screens/pegawai/pegawai_dashboard.dart';
+import '../utils/app_routes.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -43,40 +45,57 @@ class _SplashScreenState extends State<SplashScreen>
     await Future.delayed(_animDuration + _holdDuration);
     if (!mounted) return;
 
-    // Cek apakah ada session user yang tersimpan dan token otentikasi aktif
-    final savedSession = await ApiService.getSavedUserSession();
-    final prefs = await SharedPreferences.getInstance();
-    final hasToken = (prefs.getString('auth_token') ?? '').isNotEmpty;
+    Map<String, dynamic>? savedSession;
+    bool hasToken = false;
+
+    try {
+      savedSession = await ApiService.getSavedUserSession()
+          .timeout(const Duration(seconds: 4));
+      hasToken = await ApiService.hasAuthToken()
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {
+      savedSession = null;
+      hasToken = false;
+    }
 
     if (!mounted) return;
 
-    Widget nextScreen;
+    Widget nextScreen = const LoginScreen();
+    bool loggedIn = false;
+
     if (savedSession != null && hasToken) {
-      // Auto-login: langsung ke Dashboard tanpa perlu login ulang
-      final user = AppUser.fromJson(savedSession);
-      OneSignalService.instance.loginUser(
-        user.nik,
-        role: user.role.name,
-        divisiKadiv: user.divisiKadiv?.name,
-      );
-      nextScreen = PegawaiDashboard(user: user);
-    } else {
-      if (savedSession != null && !hasToken) {
-        await ApiService.logout();
+      try {
+        // Auto-login: langsung ke Dashboard tanpa perlu login ulang
+        final user = AppUser.fromJson(savedSession);
+        unawaited(
+          OneSignalService.instance.loginUser(
+            user.nik,
+            role: user.role.name,
+            divisiKadiv: user.divisiKadiv?.name,
+          ),
+        );
+        nextScreen = PegawaiDashboard(user: user);
+        loggedIn = true;
+      } catch (_) {
+        nextScreen = const LoginScreen();
       }
-      nextScreen = const LoginScreen();
+    } else if (savedSession != null && !hasToken) {
+      try {
+        await ApiService.logout().timeout(const Duration(seconds: 3));
+      } catch (_) {}
     }
 
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
-      PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 500),
-        pageBuilder: (_, __, ___) => nextScreen,
-        transitionsBuilder: (_, animation, __, child) {
-          return FadeTransition(opacity: animation, child: child);
-        },
-      ),
+      loggedIn
+          ? buildSlideUpRoute(nextScreen)
+          : buildFadeRoute(nextScreen),
     );
+    if (loggedIn) {
+      try {
+        await NotificationNavHelper.markDashboardReadyAndFlush();
+      } catch (_) {}
+    }
   }
 
   @override

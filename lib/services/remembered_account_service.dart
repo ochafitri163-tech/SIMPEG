@@ -64,7 +64,7 @@ class RememberedAccountService {
   /// Batas akun yang diingat per perangkat.
   static const int maksAkun = 5;
 
-  static final FlutterSecureStorage _storage = const FlutterSecureStorage(
+  static const FlutterSecureStorage _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
     iOptions: IOSOptions(
       accessibility: KeychainAccessibility.first_unlock_this_device,

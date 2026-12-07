@@ -5,16 +5,14 @@ import '../../models/pengaduan_service.dart';
 import '../../models/task_model.dart';
 import '../../models/user_role.dart';
 import '../../widgets/role_guard.dart';
-import '../../widgets/notification_bell.dart';
 import '../../widgets/pegawai_picker_sheet.dart';
-import '../shared/detail_pengaduan_screen.dart';
-import '../shared/riwayat_pengaduan_screen.dart';
-import '../shared/surat_detail_pengaduan_screen.dart';
 import '../../widgets/konfirmasi_dialog.dart';
+import '../../widgets/glass_ui.dart';
 import '../../widgets/media_lampiran_picker.dart';
+import '../../widgets/pengumuman_card.dart';
+import '../../widgets/role_task_glass.dart';
 
 import '../../theme/app_colors.dart';
-import '../../services/theme_controller.dart';
 import '../../services/api_service.dart';
 
 enum _KspiClusterFilter {
@@ -80,6 +78,11 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
     super.initState();
     _activeRoleTab = widget.initialTab;
     _loadFutures();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        periksaDanTampilkanPopupPengumuman(context, widget.user.role);
+      }
+    });
   }
 
   Future<void> _refresh() async {
@@ -110,25 +113,15 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
     );
   }
 
-  Future<void> _bukaDetail(Pengaduan p) async {
-    final id = p.supabaseId;
-    if (id == null) return;
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            PengaduanDetailScreen(user: widget.user, pengaduanId: id),
-      ),
-    );
-    await _refresh();
-  }
-
   // ---------- Jalankan & selesaikan tindak lanjut (status tindakLanjutBerjalan) ----------
   Future<void> _bukaSelesaikanTindakLanjut(Pengaduan p) async {
     final catatanController = TextEditingController();
+    String catatanText = '';
 
     final ok = await _openSheet<bool>((ctx, setSheetState) {
-      return SingleChildScrollView(
+      return OnWidgetDispose(
+        onDispose: catatanController.dispose,
+        child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,17 +133,19 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
             TextField(
               controller: catatanController,
               maxLines: 3,
-              decoration: InputDecoration(
+              decoration: roleGlassInputDecoration(
+                ctx,
                 labelText: 'Keterangan penyelesaian (opsional)',
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: () => Navigator.pop(ctx, true),
+                onPressed: () {
+                  catatanText = catatanController.text.trim();
+                  Navigator.pop(ctx, true);
+                },
                 icon: const Icon(Icons.task_alt_rounded, size: 18),
                 label: const Text('Tandai Selesai & Teruskan ke SDM'),
                 style: ElevatedButton.styleFrom(
@@ -164,6 +159,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
             ),
           ],
         ),
+      ),
       );
     });
 
@@ -188,9 +184,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
         pengaduanId: id,
         oleh: widget.user.name,
         role: UserRole.kspi,
-        catatan: catatanController.text.trim().isEmpty
-            ? null
-            : catatanController.text.trim(),
+        catatan: catatanText.isEmpty ? null : catatanText,
       );
 
       final detail = await PengaduanService.detail(id);
@@ -221,10 +215,13 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
   // (wajib isi alasan) — bila ditolak, proses berhenti & diarsipkan.
   Future<void> _bukaTeruskanKeDirut(Pengaduan p) async {
     final catatanController = TextEditingController();
+    String catatanText = '';
     String? errorCatatan;
 
     final aksi = await _openSheet<String>((ctx, setSheetState) {
-      return SingleChildScrollView(
+      return OnWidgetDispose(
+        onDispose: catatanController.dispose,
+        child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,7 +235,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                 color: (p.keputusanKadiv == Keputusan.tolak
                         ? const Color(0xFFE74C3C)
                         : const Color(0xFF27AE60))
-                    .withOpacity(0.08),
+                    .withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -276,12 +273,11 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                   setSheetState(() => errorCatatan = null);
                 }
               },
-              decoration: InputDecoration(
+              decoration: roleGlassInputDecoration(
+                ctx,
                 labelText:
                     'Catatan (opsional utk teruskan, WAJIB bila tolak)',
                 errorText: errorCatatan,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
             if (errorCatatan != null) ...[
@@ -290,9 +286,9 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE74C3C).withOpacity(0.08),
+                  color: const Color(0xFFE74C3C).withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE74C3C).withOpacity(0.4)),
+                  border: Border.all(color: const Color(0xFFE74C3C).withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   children: [
@@ -324,6 +320,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                         });
                         return;
                       }
+                      catatanText = catatanController.text.trim();
                       Navigator.pop(ctx, 'tolak');
                     },
                     icon: const Icon(Icons.close_rounded, size: 18),
@@ -340,7 +337,10 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: () => Navigator.pop(ctx, 'teruskan'),
+                    onPressed: () {
+                      catatanText = catatanController.text.trim();
+                      Navigator.pop(ctx, 'teruskan');
+                    },
                     icon: const Icon(Icons.send_rounded, size: 18),
                     label: const Text('Teruskan'),
                     style: ElevatedButton.styleFrom(
@@ -356,6 +356,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
             ),
           ],
         ),
+      ),
       );
     });
 
@@ -392,9 +393,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
         await PengaduanService.kspiTeruskanKeDirut(
           pengaduanId: id,
           oleh: widget.user.name,
-          catatan: catatanController.text.trim().isEmpty
-              ? null
-              : catatanController.text.trim(),
+          catatan: catatanText.isEmpty ? null : catatanText,
         );
         if (!mounted) return;
         _showSnack('${p.nomorPengaduan} diteruskan ke Direktur.',
@@ -408,37 +407,13 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
 
   Future<T?> _openSheet<T>(
       Widget Function(BuildContext, void Function(void Function())) builder) {
-    return showModalBottomSheet<T>(
+    return showGlassStatefulSheet<T>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          child: Container(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(ctx).size.height * 0.88,
-            ),
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-            decoration: BoxDecoration(
-              color: AppColors.card(context),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            ),
-            child: builder(ctx, setSheetState),
-          ),
-        ),
-      ),
+      builder: builder,
     );
   }
 
-  Widget _grip() => Container(
-        width: 40,
-        height: 4,
-        margin: const EdgeInsets.only(bottom: 16),
-        decoration: BoxDecoration(
-            color: AppColors.divider(context), borderRadius: BorderRadius.circular(10)),
-      );
+  Widget _grip() => const GlassSheetDragHandle();
 
   Widget _judulSheet(String title, Pengaduan p) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -457,10 +432,13 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
   Future<void> _bukaReviewAwal(Pengaduan p) async {
     List<PegawaiOption> selectedExecutors = [];
     final catatanController = TextEditingController();
+    String catatanText = '';
     String? errorExecutors;
 
     final ok = await _openSheet<bool>((ctx, setSheetState) {
-      return SingleChildScrollView(
+      return OnWidgetDispose(
+        onDispose: catatanController.dispose,
+        child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -484,7 +462,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: _accent.withOpacity(0.15),
+                      color: _accent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -561,9 +539,9 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
-                        color: _accent.withOpacity(0.08),
+                        color: _accent.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: _accent.withOpacity(0.5)),
+                        border: Border.all(color: _accent.withValues(alpha: 0.5)),
                       ),
                       child: Row(
                         children: [
@@ -645,11 +623,10 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
             TextField(
               controller: catatanController,
               maxLines: 3,
-              decoration: InputDecoration(
+              decoration: roleGlassInputDecoration(
+                ctx,
                 labelText: 'Catatan Penugasan (opsional)',
                 hintText: 'Tambahkan instruksi khusus untuk para eksekutor...',
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
             if (errorExecutors != null) ...[
@@ -658,9 +635,9 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE74C3C).withOpacity(0.08),
+                  color: const Color(0xFFE74C3C).withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE74C3C).withOpacity(0.4)),
+                  border: Border.all(color: const Color(0xFFE74C3C).withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   children: [
@@ -691,6 +668,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                     });
                     return;
                   }
+                  catatanText = catatanController.text.trim();
                   Navigator.pop(ctx, true);
                 },
                 icon: const Icon(Icons.send_rounded, size: 18),
@@ -708,6 +686,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
             ),
           ],
         ),
+      ),
       );
     });
 
@@ -735,9 +714,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
         selectedExecutors: selectedExecutors,
         eksekutorCategory: selectedExecutors.first.role,
         divisiKadiv: selectedExecutors.first.divisiKadiv,
-        catatan: catatanController.text.trim().isEmpty
-            ? null
-            : catatanController.text.trim(),
+        catatan: catatanText.isEmpty ? null : catatanText,
       );
 
       if (!mounted) return;
@@ -755,10 +732,13 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
   Future<void> _bukaReviewHasil(Pengaduan p) async {
     bool sesuai = true;
     final catatanController = TextEditingController();
+    String catatanText = '';
     String? errorCatatan;
 
     final ok = await _openSheet<bool>((ctx, setSheetState) {
-      return SingleChildScrollView(
+      return OnWidgetDispose(
+        onDispose: catatanController.dispose,
+        child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -812,13 +792,12 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                   setSheetState(() => errorCatatan = null);
                 }
               },
-              decoration: InputDecoration(
+              decoration: roleGlassInputDecoration(
+                ctx,
                 labelText: sesuai
                     ? 'Catatan untuk Direktur (opsional)'
                     : 'Alasan revisi (wajib)',
                 errorText: errorCatatan,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
             if (errorCatatan != null) ...[
@@ -827,9 +806,9 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE74C3C).withOpacity(0.08),
+                  color: const Color(0xFFE74C3C).withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE74C3C).withOpacity(0.4)),
+                  border: Border.all(color: const Color(0xFFE74C3C).withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   children: [
@@ -860,6 +839,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                     });
                     return;
                   }
+                  catatanText = catatanController.text.trim();
                   Navigator.pop(ctx, true);
                 },
                 icon: Icon(sesuai ? Icons.send_rounded : Icons.replay_rounded,
@@ -877,6 +857,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
             ),
           ],
         ),
+      ),
       );
     });
 
@@ -902,9 +883,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
         pengaduanId: id,
         oleh: widget.user.name,
         sesuai: sesuai,
-        catatan: catatanController.text.trim().isEmpty
-            ? null
-            : catatanController.text.trim(),
+        catatan: catatanText.isEmpty ? null : catatanText,
       );
 
       await NotificationService.kirimKeRole(
@@ -934,10 +913,13 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
   // ignore: unused_element
   Future<void> _bukaRevisiPenolakan(Pengaduan p) async {
     final catatanController = TextEditingController();
+    String catatanText = '';
     String? errorCatatan;
 
     final ok = await _openSheet<bool>((ctx, setSheetState) {
-      return SingleChildScrollView(
+      return OnWidgetDispose(
+        onDispose: catatanController.dispose,
+        child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -955,11 +937,10 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                   setSheetState(() => errorCatatan = null);
                 }
               },
-              decoration: InputDecoration(
+              decoration: roleGlassInputDecoration(
+                ctx,
                 labelText: 'Catatan revisi',
                 errorText: errorCatatan,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
             if (errorCatatan != null) ...[
@@ -968,9 +949,9 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE74C3C).withOpacity(0.08),
+                  color: const Color(0xFFE74C3C).withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE74C3C).withOpacity(0.4)),
+                  border: Border.all(color: const Color(0xFFE74C3C).withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   children: [
@@ -1001,6 +982,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                     });
                     return;
                   }
+                  catatanText = catatanController.text.trim();
                   Navigator.pop(ctx, true);
                 },
                 icon: const Icon(Icons.send_rounded, size: 18),
@@ -1016,6 +998,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
             ),
           ],
         ),
+      ),
       );
     });
 
@@ -1039,7 +1022,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
       await PengaduanService.kirimUlangSetelahRevisiKspi(
         pengaduanId: id,
         oleh: widget.user.name,
-        catatanRevisi: catatanController.text.trim(),
+        catatanRevisi: catatanText,
       );
 
       await NotificationService.kirimKeRole(
@@ -1061,8 +1044,11 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
   // ---------- 4. Peninjauan kembali dari Direktur ----------
   Future<void> _bukaPeninjauanKembali(Pengaduan p) async {
     final catatanController = TextEditingController();
+    String catatanText = '';
     final ok = await _openSheet<bool>((ctx, setSheetState) {
-      return SingleChildScrollView(
+      return OnWidgetDispose(
+        onDispose: catatanController.dispose,
+        child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1074,17 +1060,19 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
             TextField(
               controller: catatanController,
               maxLines: 3,
-              decoration: InputDecoration(
+              decoration: roleGlassInputDecoration(
+                ctx,
                 labelText: 'Catatan pengiriman ulang (opsional)',
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: () => Navigator.pop(ctx, true),
+                onPressed: () {
+                  catatanText = catatanController.text.trim();
+                  Navigator.pop(ctx, true);
+                },
                 icon: const Icon(Icons.search_rounded, size: 18),
                 label: const Text('Kirim untuk Investigasi Ulang'),
                 style: ElevatedButton.styleFrom(
@@ -1098,6 +1086,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
             ),
           ],
         ),
+      ),
       );
     });
 
@@ -1121,9 +1110,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
       await PengaduanService.kirimUntukInvestigasiUlang(
         pengaduanId: id,
         oleh: widget.user.name,
-        catatan: catatanController.text.trim().isEmpty
-            ? null
-            : catatanController.text.trim(),
+        catatan: catatanText.isEmpty ? null : catatanText,
       );
 
       await NotificationService.kirimKeRole(
@@ -1147,10 +1134,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceMuted(context),
-        borderRadius: BorderRadius.circular(10),
-      ),
+      decoration: roleGlassSubDecoration(context, radius: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1170,9 +1154,12 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
   // ---------- 1. TPDPK: Pilih petugas investigasi ----------
   Future<void> _bukaPilihPetugasTpdpk(Pengaduan p) async {
     final petugasController = TextEditingController();
+    String petugasText = '';
     String? errorPetugas;
     final ok = await _openSheet<bool>((ctx, setSheetState) {
-      return SingleChildScrollView(
+      return OnWidgetDispose(
+        onDispose: petugasController.dispose,
+        child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1186,11 +1173,10 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                   setSheetState(() => errorPetugas = null);
                 }
               },
-              decoration: InputDecoration(
+              decoration: roleGlassInputDecoration(
+                ctx,
                 labelText: 'Nama petugas investigasi',
                 errorText: errorPetugas,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
             if (errorPetugas != null) ...[
@@ -1232,6 +1218,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                     });
                     return;
                   }
+                  petugasText = petugasController.text.trim();
                   Navigator.pop(ctx, true);
                 },
                 icon: const Icon(Icons.badge_rounded, size: 18),
@@ -1247,6 +1234,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
             ),
           ],
         ),
+      ),
       );
     });
 
@@ -1259,7 +1247,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
       context: context,
       judul: 'Konfirmasi Penetapan Petugas',
       pesan:
-          'Apakah Anda yakin ingin menetapkan ${petugasController.text.trim()} sebagai petugas investigasi pengaduan No. ${p.nomorPengaduan}?',
+          'Apakah Anda yakin ingin menetapkan $petugasText sebagai petugas investigasi pengaduan No. ${p.nomorPengaduan}?',
       labelKonfirmasi: 'Ya, Tetapkan',
       warnaKonfirmasi: _navy,
       iconHeader: Icons.badge_rounded,
@@ -1270,7 +1258,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
       await PengaduanService.tpdpkPilihPetugas(
         pengaduanId: id,
         oleh: widget.user.name,
-        petugas: petugasController.text.trim(),
+        petugas: petugasText,
       );
 
       if (!mounted) return;
@@ -1288,6 +1276,8 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
         TextEditingController(text: revisi ? (p.hasilInvestigasi ?? '') : '');
     final rekomendasiController =
         TextEditingController(text: revisi ? (p.suratRekomendasi ?? '') : '');
+    String hasilText = '';
+    String rekomendasiText = '';
     String kesimpulanInvestigasi = p.kesimpulanInvestigasi ?? 'terbukti';
     String? errorHasil;
     final mediaController = MediaLampiranController();
@@ -1299,7 +1289,12 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
     }
 
     final ok = await _openSheet<bool>((ctx, setSheetState) {
-      return SingleChildScrollView(
+      return OnWidgetDispose(
+        onDispose: () {
+          hasilController.dispose();
+          rekomendasiController.dispose();
+        },
+        child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1399,12 +1394,11 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                   setSheetState(() => errorHasil = null);
                 }
               },
-              decoration: InputDecoration(
+              decoration: roleGlassInputDecoration(
+                ctx,
                 labelText: 'Hasil Pemeriksaan / Berita Acara *',
                 hintText: 'Tuliskan kronologi dan ringkasan pemeriksaan...',
                 errorText: errorHasil,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
             if (errorHasil != null) ...[
@@ -1439,11 +1433,10 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
             TextField(
               controller: rekomendasiController,
               maxLines: 3,
-              decoration: InputDecoration(
+              decoration: roleGlassInputDecoration(
+                ctx,
                 labelText: 'Rekomendasi Tindak Lanjut (opsional)',
                 hintText: 'Contoh: Rekomendasi sanksi, pembinaan, dll...',
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
             Row(
@@ -1482,8 +1475,8 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                   border: Border.all(
                       color: const Color(0xFFE74C3C).withValues(alpha: 0.4)),
                 ),
-                child: Row(
-                  children: const [
+                child: const Row(
+                  children: [
                     Icon(Icons.warning_amber_rounded,
                         color: Color(0xFFE74C3C), size: 18),
                     SizedBox(width: 8),
@@ -1531,6 +1524,8 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                     });
                     return;
                   }
+                  hasilText = hasilController.text.trim();
+                  rekomendasiText = rekomendasiController.text.trim();
                   Navigator.pop(ctx, true);
                 },
                 icon: const Icon(Icons.send_rounded, size: 18),
@@ -1548,6 +1543,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
             ),
           ],
         ),
+      ),
       );
     });
 
@@ -1572,8 +1568,8 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
         await PengaduanService.kirimRevisiInvestigasi(
           pengaduanId: id,
           oleh: widget.user.name,
-          hasil: hasilController.text.trim(),
-          rekomendasi: rekomendasiController.text.trim(),
+          hasil: hasilText,
+          rekomendasi: rekomendasiText,
           foto: mediaController.foto,
           video: mediaController.video,
           voice: mediaController.voice,
@@ -1591,8 +1587,8 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
           pengaduanId: id,
           oleh: widget.user.name,
           role: UserRole.tpdpk,
-          hasil: hasilController.text.trim(),
-          rekomendasi: rekomendasiController.text.trim(),
+          hasil: hasilText,
+          rekomendasi: rekomendasiText,
           kesimpulanInvestigasi: kesimpulanInvestigasi,
           foto: mediaController.foto,
           video: mediaController.video,
@@ -1618,30 +1614,19 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
   // ---------- 3. TPDPK: Selesaikan tindak lanjut ----------
   Future<void> _bukaSelesaikanTindakLanjutTpdpk(Pengaduan p) async {
     final catatanController = TextEditingController();
+    String catatanText = '';
 
-    final konfirmasi = await showModalBottomSheet<bool>(
+    final konfirmasi = await showGlassStatefulSheet<bool>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          child: Container(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(ctx).size.height * 0.88,
-            ),
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-            decoration: BoxDecoration(
-              color: AppColors.card(context),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _grip(),
+      builder: (ctx, _) {
+        return OnWidgetDispose(
+          onDispose: catatanController.dispose,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _grip(),
                   const Text('Selesaikan Tindak Lanjut',
                       style:
                           TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -1654,17 +1639,19 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                   TextField(
                     controller: catatanController,
                     maxLines: 3,
-                    decoration: InputDecoration(
+                    decoration: roleGlassInputDecoration(
+                      ctx,
                       labelText: 'Keterangan penyelesaian (opsional)',
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
                   const SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
-                      onPressed: () => Navigator.pop(ctx, true),
+                      onPressed: () {
+                        catatanText = catatanController.text.trim();
+                        Navigator.pop(ctx, true);
+                      },
                       icon: const Icon(Icons.task_alt_rounded, size: 18),
                       label: const Text('Tandai Selesai'),
                       style: ElevatedButton.styleFrom(
@@ -1679,7 +1666,6 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                 ],
               ),
             ),
-          ),
         );
       },
     );
@@ -1705,9 +1691,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
         pengaduanId: id,
         oleh: widget.user.name,
         role: UserRole.tpdpk,
-        catatan: catatanController.text.trim().isEmpty
-            ? null
-            : catatanController.text.trim(),
+        catatan: catatanText.isEmpty ? null : catatanText,
       );
 
       final detail = await PengaduanService.detail(id);
@@ -1739,97 +1723,47 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
     required int countTindakLanjut,
     required int countSelesai,
   }) {
-    final items = [
-      (filter: _TpdpkClusterFilter.semua, label: 'Semua', count: countSemua, icon: Icons.grid_view_rounded),
-      (filter: _TpdpkClusterFilter.menungguPetugas, label: 'Tugaskan Petugas', count: countMenungguPetugas, icon: Icons.person_add_alt_1_rounded),
-      (filter: _TpdpkClusterFilter.investigasi, label: 'Investigasi Berjalan', count: countInvestigasi, icon: Icons.search_rounded),
-      (filter: _TpdpkClusterFilter.revisi, label: 'Perlu Revisi', count: countRevisi, icon: Icons.edit_note_rounded),
-      (filter: _TpdpkClusterFilter.tindakLanjut, label: 'Tindak Lanjut', count: countTindakLanjut, icon: Icons.build_circle_rounded),
-      (filter: _TpdpkClusterFilter.selesai, label: 'Selesai & Arsip', count: countSelesai, icon: Icons.task_alt_rounded),
-    ];
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 16),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: items.map((c) {
-            final isSelected = _tpdpkClusterFilter == c.filter;
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: InkWell(
-                onTap: () => setState(() => _tpdpkClusterFilter = c.filter),
-                borderRadius: BorderRadius.circular(14),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: isSelected ? _navy : AppColors.card(context),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isSelected ? _navy : AppColors.divider(context),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      if (isSelected)
-                        BoxShadow(
-                          color: _navy.withValues(alpha: 0.28),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        )
-                      else
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        c.icon,
-                        size: 14,
-                        color: isSelected ? Colors.white : AppColors.textSecondary(context),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        c.label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                          color: isSelected ? Colors.white : AppColors.textPrimary(context),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? Colors.white.withValues(alpha: 0.22)
-                              : AppColors.surfaceMuted(context),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '${c.count}',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: isSelected ? Colors.white : AppColors.textSecondary(context),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
+    return RoleGlassClusterBar<_TpdpkClusterFilter>(
+      selected: _tpdpkClusterFilter,
+      onSelected: (filter) => setState(() => _tpdpkClusterFilter = filter),
+      items: [
+        RoleClusterChipItem(
+          value: _TpdpkClusterFilter.semua,
+          label: 'Semua',
+          count: countSemua,
+          icon: Icons.grid_view_rounded,
         ),
-      ),
+        RoleClusterChipItem(
+          value: _TpdpkClusterFilter.menungguPetugas,
+          label: 'Tugaskan Petugas',
+          count: countMenungguPetugas,
+          icon: Icons.person_add_alt_1_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _TpdpkClusterFilter.investigasi,
+          label: 'Investigasi Berjalan',
+          count: countInvestigasi,
+          icon: Icons.search_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _TpdpkClusterFilter.revisi,
+          label: 'Perlu Revisi',
+          count: countRevisi,
+          icon: Icons.edit_note_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _TpdpkClusterFilter.tindakLanjut,
+          label: 'Tindak Lanjut',
+          count: countTindakLanjut,
+          icon: Icons.build_circle_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _TpdpkClusterFilter.selesai,
+          label: 'Selesai & Arsip',
+          count: countSelesai,
+          icon: Icons.task_alt_rounded,
+        ),
+      ],
     );
   }
 
@@ -1839,27 +1773,33 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
       user: widget.user,
       allowedRoles: const [UserRole.kspi, UserRole.tpdpk],
       child: Scaffold(
-        backgroundColor: AppColors.pageBackground(context),
-        body: FutureBuilder<List<List<Pengaduan>>>(
-          future: _combinedFuture,
-          builder: (context, snapshot) {
-            Widget content;
+        backgroundColor: roleGlassScaffoldBackground(context),
+        body: GlassAtmosphere(
+          child: FutureBuilder<List<List<Pengaduan>>>(
+            future: _combinedFuture,
+            builder: (context, snapshot) {
+              Widget content;
 
-            if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-              content = const Padding(
-                padding: EdgeInsets.only(top: 80),
-                child: Center(child: CircularProgressIndicator()),
-              );
-            } else if (snapshot.hasError && !snapshot.hasData) {
-              content = Padding(
-                padding: const EdgeInsets.all(40),
-                child: Text(
-                  'Gagal memuat data: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textSecondary(context), fontSize: 13),
-                ),
-              );
-            } else {
+              if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+                content = const Padding(
+                  padding: EdgeInsets.only(top: 80),
+                  child: Center(child: CircularProgressIndicator(color: _accent)),
+                );
+              } else if (snapshot.hasError && !snapshot.hasData) {
+                content = GlassSurface(
+                  width: double.infinity,
+                  enableBlur: true,
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    'Gagal memuat data: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
+                    ),
+                  ),
+                );
+              } else {
               final lists = snapshot.data ?? [[], []];
               final semuaKspi = (lists.isNotEmpty ? List<Pengaduan>.from(lists[0]) : <Pengaduan>[])
                 ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
@@ -1867,29 +1807,60 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                 ..sort((a, b) => b.tanggalPengaduan.compareTo(a.tanggalPengaduan));
 
               if (_activeRoleTab == 0) {
-                final siapTeruskanSemua = semuaKspi
-                    .where((p) => p.status == PengaduanStatus.reviewKspi)
-                    .toList();
-                final siapTeruskanDiterima = siapTeruskanSemua
-                    .where((p) => p.keputusanKadiv == Keputusan.terima)
-                    .toList();
-                final siapTeruskanDitolak = siapTeruskanSemua
-                    .where((p) => p.keputusanKadiv == Keputusan.tolak)
-                    .toList();
-                final reviewAwal = semuaKspi
-                    .where(
-                        (p) => p.status == PengaduanStatus.menungguPilihEksekutor)
-                    .toList();
-                final reviewHasil = semuaKspi
-                    .where((p) => p.status == PengaduanStatus.menungguReviewKspi)
-                    .toList();
-                final ditolak = semuaKspi
+                final siapTeruskanDiterimaAktif = semuaKspi
                     .where((p) =>
-                        p.status == PengaduanStatus.tindakLanjutBerjalan &&
-                        p.eksekutorTindakLanjut == Eksekutor.kspi)
+                        p.kspiMenungguReviewAwal &&
+                        p.keputusanKadiv != Keputusan.tolak)
                     .toList();
-                final peninjauan = semuaKspi
-                    .where((p) => p.status == PengaduanStatus.peninjauanKembali)
+                final siapTeruskanDiterimaCluster = urutkanClusterPengaduan(
+                  semuaKspi.where((p) => p.kspiMasukClusterDiterimaKadiv),
+                  (p) => p.kspiMenungguReviewAwal,
+                );
+                final siapTeruskanDitolakAktif = semuaKspi
+                    .where((p) =>
+                        p.kspiMenungguReviewAwal &&
+                        p.keputusanKadiv == Keputusan.tolak)
+                    .toList();
+                final siapTeruskanDitolakCluster = urutkanClusterPengaduan(
+                  semuaKspi.where((p) => p.kspiMasukClusterDitolakKadiv),
+                  (p) => p.kspiMenungguReviewAwal,
+                );
+                final reviewAwalAktif = semuaKspi
+                    .where((p) => p.kspiMenungguPilihEksekutor)
+                    .toList();
+                final reviewAwalCluster = urutkanClusterPengaduan(
+                  semuaKspi.where((p) => p.kspiMasukClusterPilihEksekutor),
+                  (p) => p.kspiMenungguPilihEksekutor,
+                );
+                final reviewHasilAktif = semuaKspi
+                    .where((p) => p.kspiMenungguTinjauHasil)
+                    .toList();
+                final reviewHasilCluster = urutkanClusterPengaduan(
+                  semuaKspi.where((p) => p.kspiMasukClusterTinjauHasil),
+                  (p) => p.kspiMenungguTinjauHasil,
+                );
+                final tindakLanjutAktif = semuaKspi
+                    .where((p) => p.kspiTindakLanjutAktif)
+                    .toList();
+                final tindakLanjutCluster = urutkanClusterPengaduan(
+                  semuaKspi.where((p) => p.kspiMasukClusterTindakLanjut),
+                  (p) => p.kspiTindakLanjutAktif,
+                );
+                final peninjauanAktif = semuaKspi
+                    .where((p) => p.kspiPeninjauanAktif)
+                    .toList();
+                final peninjauanCluster = urutkanClusterPengaduan(
+                  semuaKspi.where((p) => p.kspiMasukClusterPeninjauanKembali),
+                  (p) => p.kspiPeninjauanAktif,
+                );
+                final dalamProsesLain = semuaKspi
+                    .where((p) =>
+                        !p.kspiMenungguReviewAwal &&
+                        !p.kspiMenungguPilihEksekutor &&
+                        !p.kspiMenungguTinjauHasil &&
+                        !p.kspiTindakLanjutAktif &&
+                        !p.kspiPeninjauanAktif &&
+                        !p.status.isFinal)
                     .toList();
                 final selesai = semuaKspi
                     .where((p) =>
@@ -1905,100 +1876,134 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                       children: [
                         _buildSection(
                             'REVIEW AWAL — DITERIMA KADIV',
-                            siapTeruskanDiterima,
+                            siapTeruskanDiterimaAktif,
                             _bukaTeruskanKeDirut,
                             'Belum ada pengaduan yang diterima Kadiv.',
                             'Tinjau & Verifikasi'),
                         _buildSection(
                             'REVIEW AWAL — DITOLAK KADIV',
-                            siapTeruskanDitolak,
+                            siapTeruskanDitolakAktif,
                             _bukaTeruskanKeDirut,
                             'Belum ada pengaduan yang ditolak Kadiv.',
                             'Tinjau & Verifikasi'),
                         _buildSection(
                             'PILIH EKSEKUTOR INVESTIGASI',
-                            reviewAwal,
+                            reviewAwalAktif,
                             _bukaReviewAwal,
                             'Belum ada pengaduan siap ditugaskan.',
                             'Pilih Eksekutor'),
                         _buildSection(
                             'TINJAU HASIL INVESTIGASI',
-                            reviewHasil,
+                            reviewHasilAktif,
                             _bukaReviewHasil,
                             'Belum ada hasil investigasi masuk.',
                             'Tinjau Hasil'),
                         _buildSection(
                             'TINDAK LANJUT DITUGASKAN',
-                            ditolak,
+                            tindakLanjutAktif,
                             _bukaSelesaikanTindakLanjut,
                             'Tidak ada tindak lanjut yang ditugaskan.',
                             'Jalankan'),
                         _buildSection(
                             'PENINJAUAN KEMBALI DARI DIREKTUR',
-                            peninjauan,
+                            peninjauanAktif,
                             _bukaPeninjauanKembali,
                             'Tidak ada permintaan peninjauan kembali.',
                             'Tindak Lanjuti'),
+                        if (dalamProsesLain.isNotEmpty)
+                          _buildSection(
+                              'SEDANG DIPROSES DI TAHAP LAIN',
+                              dalamProsesLain,
+                              null,
+                              '',
+                              'Detail'),
+                        if (selesai.isNotEmpty)
+                          _buildSection(
+                              'SELESAI & ARSIP',
+                              selesai,
+                              null,
+                              '',
+                              'Detail'),
                       ],
                     );
                     break;
                   case _KspiClusterFilter.diterimaKadiv:
-                    listContent = siapTeruskanDiterima.isEmpty
+                    listContent = siapTeruskanDiterimaCluster.isEmpty
                         ? _buildEmptyState('Belum ada pengaduan yang diterima Kadiv.')
                         : Column(
-                            children: siapTeruskanDiterima
+                            children: siapTeruskanDiterimaCluster
                                 .map((p) => _buildPengaduanCard(
-                                    p, _bukaTeruskanKeDirut, 'Tinjau & Verifikasi'))
+                                    p,
+                                    p.kspiMenungguReviewAwal ? _bukaTeruskanKeDirut : null,
+                                    p.kspiMenungguReviewAwal ? 'Tinjau & Verifikasi' : 'Detail'))
                                 .toList(),
                           );
                     break;
                   case _KspiClusterFilter.ditolakKadiv:
-                    listContent = siapTeruskanDitolak.isEmpty
+                    listContent = siapTeruskanDitolakCluster.isEmpty
                         ? _buildEmptyState('Belum ada pengaduan yang ditolak Kadiv.')
                         : Column(
-                            children: siapTeruskanDitolak
+                            children: siapTeruskanDitolakCluster
                                 .map((p) => _buildPengaduanCard(
-                                    p, _bukaTeruskanKeDirut, 'Tinjau & Verifikasi'))
+                                    p,
+                                    p.kspiMenungguReviewAwal ? _bukaTeruskanKeDirut : null,
+                                    p.kspiMenungguReviewAwal ? 'Tinjau & Verifikasi' : 'Detail'))
                                 .toList(),
                           );
                     break;
                   case _KspiClusterFilter.pilihEksekutor:
-                    listContent = reviewAwal.isEmpty
+                    listContent = reviewAwalCluster.isEmpty
                         ? _buildEmptyState('Belum ada pengaduan siap ditugaskan.')
                         : Column(
-                            children: reviewAwal
+                            children: reviewAwalCluster
                                 .map((p) => _buildPengaduanCard(
-                                    p, _bukaReviewAwal, 'Pilih Eksekutor'))
+                                    p,
+                                    p.kspiMenungguPilihEksekutor ? _bukaReviewAwal : null,
+                                    p.kspiMenungguPilihEksekutor ? 'Pilih Eksekutor' : 'Detail'))
                                 .toList(),
                           );
                     break;
                   case _KspiClusterFilter.tinjauHasil:
-                    listContent = reviewHasil.isEmpty
+                    listContent = reviewHasilCluster.isEmpty
                         ? _buildEmptyState('Belum ada hasil investigasi masuk.')
                         : Column(
-                            children: reviewHasil
+                            children: reviewHasilCluster
                                 .map((p) => _buildPengaduanCard(
-                                    p, _bukaReviewHasil, 'Tinjau Hasil'))
+                                    p,
+                                    p.kspiMenungguTinjauHasil ? _bukaReviewHasil : null,
+                                    p.kspiMenungguTinjauHasil ? 'Tinjau Hasil' : 'Detail'))
                                 .toList(),
                           );
                     break;
                   case _KspiClusterFilter.tindakLanjut:
-                    listContent = ditolak.isEmpty
+                    listContent = tindakLanjutCluster.isEmpty
                         ? _buildEmptyState('Tidak ada tindak lanjut yang ditugaskan.')
                         : Column(
-                            children: ditolak
+                            children: tindakLanjutCluster
                                 .map((p) => _buildPengaduanCard(
-                                    p, _bukaSelesaikanTindakLanjut, 'Jalankan'))
+                                    p,
+                                    p.kspiTindakLanjutAktif ? _bukaSelesaikanTindakLanjut : null,
+                                    p.kspiTindakLanjutAktif ? 'Jalankan' : 'Detail'))
                                 .toList(),
                           );
                     break;
                   case _KspiClusterFilter.peninjauanKembali:
-                    listContent = peninjauan.isEmpty
+                    listContent = peninjauanCluster.isEmpty
                         ? _buildEmptyState('Tidak ada permintaan peninjauan kembali.')
                         : Column(
-                            children: peninjauan
+                            children: peninjauanCluster
                                 .map((p) => _buildPengaduanCard(
-                                    p, _bukaPeninjauanKembali, 'Tindak Lanjuti'))
+                                    p,
+                                    p.kspiPeninjauanAktif
+                                        ? (p.status == PengaduanStatus.menungguPilihEksekutor
+                                            ? _bukaReviewAwal
+                                            : _bukaPeninjauanKembali)
+                                        : null,
+                                    p.kspiPeninjauanAktif
+                                        ? (p.status == PengaduanStatus.menungguPilihEksekutor
+                                            ? 'Pilih Eksekutor'
+                                            : 'Tindak Lanjuti')
+                                        : 'Detail'))
                                 .toList(),
                           );
                     break;
@@ -2007,8 +2012,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                         ? _buildEmptyState('Belum ada pengaduan selesai atau diarsipkan.')
                         : Column(
                             children: selesai
-                                .map((p) => _buildPengaduanCard(
-                                    p, (item) => _bukaDetail(item), 'Detail'))
+                                .map((p) => _buildPengaduanCard(p, null, 'Detail'))
                                 .toList(),
                           );
                     break;
@@ -2019,35 +2023,49 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                   children: [
                     _buildClusterBar(
                       countSemua: semuaKspi.length,
-                      countDiterimaKadiv: siapTeruskanDiterima.length,
-                      countDitolakKadiv: siapTeruskanDitolak.length,
-                      countPilihEksekutor: reviewAwal.length,
-                      countTinjauHasil: reviewHasil.length,
-                      countTindakLanjut: ditolak.length,
-                      countPeninjauanKembali: peninjauan.length,
+                      countDiterimaKadiv: siapTeruskanDiterimaCluster.length,
+                      countDitolakKadiv: siapTeruskanDitolakCluster.length,
+                      countPilihEksekutor: reviewAwalCluster.length,
+                      countTinjauHasil: reviewHasilCluster.length,
+                      countTindakLanjut: tindakLanjutCluster.length,
+                      countPeninjauanKembali: peninjauanCluster.length,
                       countSelesai: selesai.length,
                     ),
                     listContent,
                   ],
                 );
               } else {
-                final menungguPetugas = semuaTpdpk
-                    .where((p) => p.status == PengaduanStatus.menungguInvestigasi)
+                final menungguPetugasAktif = semuaTpdpk
+                    .where((p) => p.tpdpkMenungguPetugas)
                     .toList();
-                final berjalan = semuaTpdpk
-                    .where((p) =>
-                        p.status == PengaduanStatus.investigasiBerjalan &&
-                        p.eksekutor == Eksekutor.tpdpk)
+                final menungguPetugasCluster = urutkanClusterPengaduan(
+                  semuaTpdpk.where((p) => p.tpdpkMasukClusterMenungguPetugas),
+                  (p) => p.tpdpkMenungguPetugas,
+                );
+                final berjalanAktif = semuaTpdpk
+                    .where((p) => p.tpdpkInvestigasiAktif)
                     .toList();
+                final berjalanCluster = urutkanClusterPengaduan(
+                  semuaTpdpk.where((p) => p.tpdpkMasukClusterInvestigasi),
+                  (p) => p.tpdpkInvestigasiAktif,
+                );
                 final revisi = semuaTpdpk
-                    .where((p) =>
-                        p.status == PengaduanStatus.revisiInvestigasi &&
-                        p.eksekutor == Eksekutor.tpdpk)
+                    .where((p) => p.tpdpkPerluRevisi)
                     .toList();
-                final tindakLanjut = semuaTpdpk
+                final tindakLanjutAktif = semuaTpdpk
+                    .where((p) => p.tpdpkTindakLanjutAktif)
+                    .toList();
+                final tindakLanjutCluster = urutkanClusterPengaduan(
+                  semuaTpdpk.where((p) => p.tpdpkMasukClusterTindakLanjut),
+                  (p) => p.tpdpkTindakLanjutAktif,
+                );
+                final prosesLanjutanTpdpk = semuaTpdpk
                     .where((p) =>
-                        p.status == PengaduanStatus.tindakLanjutBerjalan &&
-                        p.eksekutorTindakLanjut == Eksekutor.tpdpk)
+                        !p.tpdpkMenungguPetugas &&
+                        !p.tpdpkInvestigasiAktif &&
+                        !p.tpdpkPerluRevisi &&
+                        !p.tpdpkTindakLanjutAktif &&
+                        !p.status.isFinal)
                     .toList();
                 final selesai = semuaTpdpk
                     .where((p) =>
@@ -2063,14 +2081,14 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                       children: [
                         _buildSection(
                           'MENUNGGU PENUGASAN PETUGAS',
-                          menungguPetugas,
+                          menungguPetugasAktif,
                           (p) => _bukaPilihPetugasTpdpk(p),
                           'Tidak ada tugas baru.',
                           'Tetapkan Petugas',
                         ),
                         _buildSection(
                           'INVESTIGASI BERJALAN',
-                          berjalan,
+                          berjalanAktif,
                           (p) => _bukaKirimHasilTpdpk(p, revisi: false),
                           'Tidak ada investigasi berjalan.',
                           'Kirim Hasil',
@@ -2084,31 +2102,59 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                         ),
                         _buildSection(
                           'TINDAK LANJUT DARI DIREKTUR',
-                          tindakLanjut,
+                          tindakLanjutAktif,
                           (p) => _bukaSelesaikanTindakLanjutTpdpk(p),
                           'Tidak ada tindak lanjut yang ditugaskan.',
                           'Selesaikan',
                         ),
+                        if (prosesLanjutanTpdpk.isNotEmpty)
+                          _buildSection(
+                            'HASIL TERKIRIM / PROSES LANJUT',
+                            prosesLanjutanTpdpk,
+                            null,
+                            '',
+                            'Detail',
+                          ),
+                        if (selesai.isNotEmpty)
+                          _buildSection(
+                            'SELESAI & ARSIP',
+                            selesai,
+                            null,
+                            '',
+                            'Detail',
+                          ),
                       ],
                     );
                     break;
                   case _TpdpkClusterFilter.menungguPetugas:
-                    listContent = menungguPetugas.isEmpty
+                    listContent = menungguPetugasCluster.isEmpty
                         ? _buildEmptyState('Tidak ada tugas penugasan baru.')
                         : Column(
-                            children: menungguPetugas
+                            children: menungguPetugasCluster
                                 .map((p) => _buildPengaduanCard(
-                                    p, (item) => _bukaPilihPetugasTpdpk(item), 'Tetapkan Petugas'))
+                                    p,
+                                    p.tpdpkMenungguPetugas
+                                        ? (item) => _bukaPilihPetugasTpdpk(item)
+                                        : null,
+                                    p.tpdpkMenungguPetugas
+                                        ? 'Tetapkan Petugas'
+                                        : 'Detail'))
                                 .toList(),
                           );
                     break;
                   case _TpdpkClusterFilter.investigasi:
-                    listContent = berjalan.isEmpty
+                    listContent = berjalanCluster.isEmpty
                         ? _buildEmptyState('Tidak ada investigasi berjalan.')
                         : Column(
-                            children: berjalan
+                            children: berjalanCluster
                                 .map((p) => _buildPengaduanCard(
-                                    p, (item) => _bukaKirimHasilTpdpk(item, revisi: false), 'Kirim Hasil'))
+                                    p,
+                                    p.tpdpkInvestigasiAktif
+                                        ? (item) => _bukaKirimHasilTpdpk(item, revisi: false)
+                                        : null,
+                                    p.tpdpkInvestigasiAktif
+                                        ? 'Kirim Hasil'
+                                        : 'Detail'))
                                 .toList(),
                           );
                     break;
@@ -2123,12 +2169,18 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                           );
                     break;
                   case _TpdpkClusterFilter.tindakLanjut:
-                    listContent = tindakLanjut.isEmpty
+                    listContent = tindakLanjutCluster.isEmpty
                         ? _buildEmptyState('Tidak ada tindak lanjut yang ditugaskan.')
                         : Column(
-                            children: tindakLanjut
+                            children: tindakLanjutCluster
                                 .map((p) => _buildPengaduanCard(
-                                    p, (item) => _bukaSelesaikanTindakLanjutTpdpk(item), 'Selesaikan'))
+                                    p,
+                                    p.tpdpkTindakLanjutAktif
+                                        ? (item) => _bukaSelesaikanTindakLanjutTpdpk(item)
+                                        : null,
+                                    p.tpdpkTindakLanjutAktif
+                                        ? 'Selesaikan'
+                                        : 'Detail'))
                                 .toList(),
                           );
                     break;
@@ -2137,8 +2189,7 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                         ? _buildEmptyState('Belum ada pengaduan selesai atau diarsipkan.')
                         : Column(
                             children: selesai
-                                .map((p) => _buildPengaduanCard(
-                                    p, (item) => _bukaDetail(item), 'Detail'))
+                                .map((p) => _buildPengaduanCard(p, null, 'Detail'))
                                 .toList(),
                           );
                     break;
@@ -2149,10 +2200,10 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                   children: [
                     _buildTpdpkClusterBar(
                       countSemua: semuaTpdpk.length,
-                      countMenungguPetugas: menungguPetugas.length,
-                      countInvestigasi: berjalan.length,
+                      countMenungguPetugas: menungguPetugasCluster.length,
+                      countInvestigasi: berjalanCluster.length,
                       countRevisi: revisi.length,
-                      countTindakLanjut: tindakLanjut.length,
+                      countTindakLanjut: tindakLanjutCluster.length,
                       countSelesai: selesai.length,
                     ),
                     listContent,
@@ -2197,372 +2248,53 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
                 ),
               ),
             );
-          },
+            },
+          ),
         ),
       ),
     );
   }
 
   Widget _buildTopHeader(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 400;
     final isKspi = _activeRoleTab == 0;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        isSmallScreen ? 16.0 : 20.0,
-        MediaQuery.of(context).padding.top + (isSmallScreen ? 10.0 : 14.0),
-        isSmallScreen ? 12.0 : 16.0,
-        isSmallScreen ? 40.0 : 56.0,
-      ),
-      decoration: BoxDecoration(
-        color: _navy,
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: _navy.withValues(alpha: 0.2),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              if (widget.showBackButton)
-                IconButton(
-                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                  tooltip: 'Kembali',
-                  onPressed: () => Navigator.maybePop(context),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    isKspi ? 'KSPI' : 'TPDPK',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.history_rounded, color: Colors.white),
-                tooltip: 'Riwayat Pengaduan',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => RiwayatPengaduanScreen(user: widget.user),
-                  ),
-                ),
-              ),
-              ValueListenableBuilder<ThemeMode>(
-                valueListenable: ThemeController.instance.themeMode,
-                builder: (context, mode, _) {
-                  final isDark = mode == ThemeMode.dark;
-                  return IconButton(
-                    icon: Icon(
-                      isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                      color: Colors.white,
-                    ),
-                    tooltip: isDark ? 'Mode Terang' : 'Mode Gelap',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => ThemeController.instance.setDark(!isDark),
-                  );
-                },
-              ),
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-                tooltip: 'Muat ulang',
-                visualDensity: VisualDensity.compact,
-                onPressed: _refresh,
-              ),
-              IconTheme(
-                data: const IconThemeData(color: Colors.white),
-                child: NotificationBell(
-                  role: isKspi ? UserRole.kspi : UserRole.tpdpk,
-                  user: widget.user,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.logout_rounded, color: Colors.white),
-                tooltip: 'Keluar',
-                visualDensity: VisualDensity.compact,
-                onPressed: _logout,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            isKspi ? 'Tugas Penetapan Eksekutor' : 'Tugas Investigasi TPDPK',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: isSmallScreen ? 20.0 : 23.0,
-              fontWeight: FontWeight.bold,
-              letterSpacing: -0.3,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            isKspi
-                ? 'Pilih eksekutor & tinjau hasil investigasi'
-                : 'Jalankan & laporkan hasil investigasi',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: isSmallScreen ? 12.0 : 13.5,
-            ),
-          ),
-        ],
-      ),
+    return RoleGlassTopHeader(
+      user: widget.user,
+      notificationRole: isKspi ? UserRole.kspi : UserRole.tpdpk,
+      title: isKspi ? 'Tugas Penetapan Eksekutor' : 'Tugas Investigasi TPDPK',
+      subtitle: isKspi
+          ? 'Pilih eksekutor & tinjau hasil investigasi'
+          : 'Jalankan & laporkan hasil investigasi',
+      roleBadge: isKspi ? 'KSPI' : 'TPDPK',
+      showBackButton: widget.showBackButton,
+      onRefresh: _refresh,
+      onLogout: _logout,
     );
   }
 
-  /// Kartu putih profil yang mengambang di atas header, meniru persis
+  /// Kartu kaca profil yang mengambang di atas header, meniru persis
   /// kartu jadwal pada dashboard pegawai (ukuran, radius, bayangan).
   Widget _buildProfileCard(int jumlah) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 400;
     final isKspi = _activeRoleTab == 0;
     final roleName = isKspi ? 'Kepala SPI' : 'TPDPK';
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: isSmallScreen ? 14.0 : 18.0,
-        vertical: isSmallScreen ? 12.0 : 16.0,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: _accent.withValues(alpha: 0.04),
-            blurRadius: 30,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: isSmallScreen ? 42.0 : 46.0,
-            height: isSmallScreen ? 42.0 : 46.0,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [_navy, _accent],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              shape: BoxShape.circle,
-              image: widget.user.fotoUrl != null
-                  ? DecorationImage(
-                      image: NetworkImage(widget.user.fotoUrl!),
-                      fit: BoxFit.cover,
-                    )
-                  : null,
-            ),
-            child: widget.user.fotoUrl != null
-                ? null
-                : Text(
-                    widget.user.initials,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: isSmallScreen ? 14.0 : 16.0,
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.user.name,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 12.5 : 14.0,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary(context),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '$roleName · ${widget.user.jabatan}',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: _accent.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('$jumlah',
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary(context))),
-                const Text('Perlu Aksi',
-                    style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: _accent)),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return RoleGlassProfileCard(
+      user: widget.user,
+      roleLabel: roleName,
+      count: jumlah,
+      countLabel: 'Perlu Aksi',
     );
   }
 
-  Widget _buildDuaTombolTugasKspiDanTpdpk() {
-    final isKspi = _activeRoleTab == 0;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: _accent.withValues(alpha: 0.2),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              onTap: () {
-                if (_activeRoleTab != 0) {
-                  setState(() => _activeRoleTab = 0);
-                }
-              },
-              borderRadius: BorderRadius.circular(10),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: isKspi ? _accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.assignment_turned_in_rounded,
-                      color: isKspi ? Colors.white : _accent,
-                      size: 16,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Tugas KSPI',
-                      style: TextStyle(
-                        color: isKspi ? Colors.white : _accent,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: InkWell(
-              onTap: () {
-                if (_activeRoleTab != 1) {
-                  setState(() => _activeRoleTab = 1);
-                }
-              },
-              borderRadius: BorderRadius.circular(10),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: !isKspi ? _accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.fact_check_rounded,
-                      color: !isKspi ? Colors.white : _accent,
-                      size: 16,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Tugas TPDPK',
-                      style: TextStyle(
-                        color: !isKspi ? Colors.white : _accent,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildDuaTombolTugasKspiDanTpdpk() => RoleGlassSwitcher(
+        activeIndex: _activeRoleTab,
+        onSelectFirst: () {
+          if (_activeRoleTab != 0) setState(() => _activeRoleTab = 0);
+        },
+        onSelectSecond: () {
+          if (_activeRoleTab != 1) setState(() => _activeRoleTab = 1);
+        },
+      );
 
-  Widget _buildEmptyState(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 28),
-      alignment: Alignment.center,
-      child: Column(
-        children: [
-          Icon(Icons.inbox_rounded,
-              size: 40,
-              color: AppColors.textSecondary(context).withValues(alpha: 0.4)),
-          const SizedBox(height: 8),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: AppColors.textSecondary(context),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildEmptyState(String text) => RoleGlassEmptyState(text: text);
 
   Widget _buildClusterBar({
     required int countSemua,
@@ -2574,126 +2306,78 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
     required int countPeninjauanKembali,
     required int countSelesai,
   }) {
-    final items = [
-      (filter: _KspiClusterFilter.semua, label: 'Semua', count: countSemua, icon: Icons.grid_view_rounded),
-      (filter: _KspiClusterFilter.diterimaKadiv, label: 'Diterima Kadiv', count: countDiterimaKadiv, icon: Icons.check_circle_outline_rounded),
-      (filter: _KspiClusterFilter.ditolakKadiv, label: 'Ditolak Kadiv', count: countDitolakKadiv, icon: Icons.highlight_off_rounded),
-      (filter: _KspiClusterFilter.pilihEksekutor, label: 'Pilih Eksekutor', count: countPilihEksekutor, icon: Icons.person_search_rounded),
-      (filter: _KspiClusterFilter.tinjauHasil, label: 'Tinjau Hasil', count: countTinjauHasil, icon: Icons.fact_check_rounded),
-      (filter: _KspiClusterFilter.tindakLanjut, label: 'Tindak Lanjut', count: countTindakLanjut, icon: Icons.build_circle_rounded),
-      (filter: _KspiClusterFilter.peninjauanKembali, label: 'Peninjauan Kembali', count: countPeninjauanKembali, icon: Icons.replay_rounded),
-      (filter: _KspiClusterFilter.selesai, label: 'Selesai & Arsip', count: countSelesai, icon: Icons.task_alt_rounded),
-    ];
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 16),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: items.map((c) {
-            final isSelected = _clusterFilter == c.filter;
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: InkWell(
-                onTap: () => setState(() => _clusterFilter = c.filter),
-                borderRadius: BorderRadius.circular(14),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: isSelected ? _navy : AppColors.card(context),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isSelected ? _navy : AppColors.divider(context),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      if (isSelected)
-                        BoxShadow(
-                          color: _navy.withValues(alpha: 0.28),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        )
-                      else
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        c.icon,
-                        size: 14,
-                        color: isSelected ? Colors.white : AppColors.textSecondary(context),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        c.label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                          color: isSelected ? Colors.white : AppColors.textPrimary(context),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? Colors.white.withValues(alpha: 0.22)
-                              : AppColors.surfaceMuted(context),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '${c.count}',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: isSelected ? Colors.white : AppColors.textSecondary(context),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
+    return RoleGlassClusterBar<_KspiClusterFilter>(
+      selected: _clusterFilter,
+      onSelected: (filter) => setState(() => _clusterFilter = filter),
+      items: [
+        RoleClusterChipItem(
+          value: _KspiClusterFilter.semua,
+          label: 'Semua',
+          count: countSemua,
+          icon: Icons.grid_view_rounded,
         ),
-      ),
+        RoleClusterChipItem(
+          value: _KspiClusterFilter.diterimaKadiv,
+          label: 'Diterima Kadiv',
+          count: countDiterimaKadiv,
+          icon: Icons.check_circle_outline_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _KspiClusterFilter.ditolakKadiv,
+          label: 'Ditolak Kadiv',
+          count: countDitolakKadiv,
+          icon: Icons.highlight_off_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _KspiClusterFilter.pilihEksekutor,
+          label: 'Pilih Eksekutor',
+          count: countPilihEksekutor,
+          icon: Icons.person_search_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _KspiClusterFilter.tinjauHasil,
+          label: 'Tinjau Hasil',
+          count: countTinjauHasil,
+          icon: Icons.fact_check_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _KspiClusterFilter.tindakLanjut,
+          label: 'Tindak Lanjut',
+          count: countTindakLanjut,
+          icon: Icons.build_circle_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _KspiClusterFilter.peninjauanKembali,
+          label: 'Peninjauan Kembali',
+          count: countPeninjauanKembali,
+          icon: Icons.replay_rounded,
+        ),
+        RoleClusterChipItem(
+          value: _KspiClusterFilter.selesai,
+          label: 'Selesai & Arsip',
+          count: countSelesai,
+          icon: Icons.task_alt_rounded,
+        ),
+      ],
     );
   }
-
 
   Widget _buildSection(
     String title,
     List<Pengaduan> items,
-    Future<void> Function(Pengaduan) onAksi,
+    Future<void> Function(Pengaduan)? onAksi,
     String emptyText,
     String tombolLabel,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title,
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-                color: AppColors.textSecondary(context))),
+        RoleGlassSectionTitle(title: title),
         const SizedBox(height: 10),
         if (items.isEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 18),
-            alignment: Alignment.centerLeft,
-            child: Text(emptyText,
-                style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary(context))),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _buildEmptyState(emptyText),
           )
         else
           ...items.map((p) => _buildPengaduanCard(p, onAksi, tombolLabel)),
@@ -2703,133 +2387,17 @@ class _DashboardKspiScreenState extends State<DashboardKspiScreen> {
   }
 
   Widget _buildPengaduanCard(Pengaduan p,
-      Future<void> Function(Pengaduan) onAksi, String tombolLabel) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 3))
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(p.nomorPengaduan,
-                      style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: _accent)),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                      color: p.status.color.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(8)),
-                  child: Text(p.status.label,
-                      style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: p.status.color)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(p.judul,
-                style: const TextStyle(
-                    fontSize: 13.5, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text(
-                _activeRoleTab == 1 && p.petugasInvestigasi != null
-                    ? 'Petugas: ${p.petugasInvestigasi}'
-                    : 'Kategori: ${p.kategori}${p.kategoriDivisi != null ? ' · ${p.kategoriDivisi!.label}' : ''}',
-                style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary(context))),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      final id = p.supabaseId;
-                      if (id == null) return;
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => SuratDetailPengaduanScreen(
-                            user: widget.user,
-                            pengaduanId: id,
-                            initialPengaduan: p,
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.description_outlined, size: 16),
-                    label: const Text('Surat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _navy,
-                      side: const BorderSide(color: _navy),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      final id = p.supabaseId;
-                      if (id == null) return;
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PengaduanDetailScreen(
-                              user: widget.user, pengaduanId: id),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.visibility_outlined, size: 16),
-                    label: const Text('Detail', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _navy,
-                      side: const BorderSide(color: _navy),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => onAksi(p),
-                icon: const Icon(Icons.assignment_turned_in_rounded, size: 16),
-                label: Text(tombolLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _navy,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(9)),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      Future<void> Function(Pengaduan)? onAksi, String tombolLabel) {
+    return RoleGlassPengaduanCard(
+      pengaduan: p,
+      user: widget.user,
+      infoLines: [
+        _activeRoleTab == 1 && p.petugasInvestigasi != null
+            ? 'Petugas: ${p.petugasInvestigasi}'
+            : 'Kategori: ${p.kategori}${p.kategoriDivisi != null ? ' · ${p.kategoriDivisi!.label}' : ''}',
+      ],
+      actionLabel: tombolLabel,
+      onAksi: onAksi == null ? null : () => onAksi(p),
     );
   }
 }

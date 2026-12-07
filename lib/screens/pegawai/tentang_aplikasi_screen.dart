@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 
 /// Halaman "Tentang Aplikasi" — versi & build diambil otomatis dari
-/// `package_info_plus` (bukan lagi teks statis "v3.0.0" yang ditulis
-/// manual di kode).
+/// `package_info_plus`.
 class TentangAplikasiScreen extends StatefulWidget {
   const TentangAplikasiScreen({super.key});
 
@@ -18,13 +19,17 @@ class _TentangAplikasiScreenState extends State<TentangAplikasiScreen> {
   @override
   void initState() {
     super.initState();
-    PackageInfo.fromPlatform().then((info) {
-      if (mounted) setState(() => _info = info);
-    });
+    PackageInfo.fromPlatform().then(
+      (info) {
+        if (mounted) setState(() => _info = info);
+      },
+      onError: (_) {},
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return FeatureScaffold(
       title: 'Tentang Aplikasi',
       subtitle: 'Informasi versi & pengembang',
@@ -32,107 +37,150 @@ class _TentangAplikasiScreenState extends State<TentangAplikasiScreen> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          InfoCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        color: Colors.white,
-                      ),
-                      child: Image.asset(
-                        'assets/images/logo.png',
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.water_drop_rounded,
-                          color: FeatureScaffold.accent,
-                          size: 30,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'SIMPEG Mobile',
-                            style: TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.bold,
-                              color: FeatureScaffold.navy,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _info == null
-                                ? 'Memuat versi...'
-                                : 'Versi ${_info!.version} (build ${_info!.buildNumber})',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF8B98A9),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          const InfoCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Tentang SIMPEG Mobile',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: FeatureScaffold.navy,
-                  ),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'SIMPEG Mobile adalah aplikasi kepegawaian resmi PERUMDAM '
-                  'Tirta Darma Ayu Kabupaten Indramayu. Aplikasi ini '
-                  'memudahkan pegawai untuk mengakses data absensi, payroll, '
-                  'THR, insentif, riwayat kepegawaian, hingga pengaduan — '
-                  'langsung dari genggaman.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.5,
-                    color: Color(0xFF5B6B7B),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          InfoCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                _row('Pengembang', 'IT PERUMDAM Tirta Darma Ayu'),
-                const Divider(height: 1, color: Color(0xFFF0F2F5)),
-                _row('Kontak Dukungan', 'it@pdamindramayu.co.id'),
-                const Divider(height: 1, color: Color(0xFFF0F2F5)),
-                _row('Website Resmi', 'www.pdamindramayu.co.id'),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
           Center(
-            child: Text(
-              '© ${DateTime.now().year} PERUMDAM Tirta Darma Ayu',
-              style: TextStyle(fontSize: 11.5, color: Colors.grey[400]),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InfoCard(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 54,
+                          height: 54,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(15),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.12)
+                                : Colors.white.withValues(alpha: 0.90),
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.18)
+                                  : Colors.white,
+                            ),
+                          ),
+                          child: Image.asset(
+                            'assets/images/logo.png',
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.water_drop_rounded,
+                              color: FeatureScaffold.accent,
+                              size: 30,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'SIMPEG Mobile',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary(context),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _info == null
+                                    ? 'Memuat versi...'
+                                    : 'Versi ${_info!.version} (build ${_info!.buildNumber})',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  InfoCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const GlassIconBox(
+                              icon: Icons.info_outline_rounded,
+                              color: FeatureScaffold.accent,
+                              size: 30,
+                              iconSize: 16,
+                              borderRadius: 9,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Tentang SIMPEG Mobile',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary(context),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'SIMPEG Mobile adalah aplikasi kepegawaian resmi PERUMDAM '
+                          'Tirta Darma Ayu Kabupaten Indramayu. Aplikasi ini '
+                          'memudahkan pegawai untuk mengakses data absensi, payroll, '
+                          'THR, insentif, riwayat kepegawaian, hingga pengaduan — '
+                          'langsung dari genggaman.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.55,
+                            color: AppColors.textSecondary(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  InfoCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        _row(context, 'Pengembang',
+                            'IT PERUMDAM Tirta Darma Ayu'),
+                        Divider(
+                          height: 1,
+                          indent: 16,
+                          endIndent: 16,
+                          color: AppColors.divider(context),
+                        ),
+                        _row(context, 'Kontak Dukungan',
+                            'it@pdamindramayu.co.id'),
+                        Divider(
+                          height: 1,
+                          indent: 16,
+                          endIndent: 16,
+                          color: AppColors.divider(context),
+                        ),
+                        _row(context, 'Website Resmi',
+                            'www.pdamindramayu.co.id'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Center(
+                    child: Text(
+                      '© ${DateTime.now().year} PERUMDAM Tirta Darma Ayu',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -140,7 +188,7 @@ class _TentangAplikasiScreenState extends State<TentangAplikasiScreen> {
     );
   }
 
-  Widget _row(String label, String value) {
+  Widget _row(BuildContext context, String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
@@ -148,17 +196,21 @@ class _TentangAplikasiScreenState extends State<TentangAplikasiScreen> {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12.5, color: Color(0xFF8B98A9)),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary(context),
+              ),
             ),
           ),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1B2733),
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary(context),
               ),
             ),
           ),

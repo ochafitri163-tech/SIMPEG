@@ -85,7 +85,9 @@ class _KelolaPengumumanScreenState extends State<KelolaPengumumanScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Hapus Pengumuman'),
-        content: Text('Yakin ingin menghapus "${p.judul}"?'),
+        content: SingleChildScrollView(
+          child: Text('Yakin ingin menghapus "${p.judul}"?'),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -684,7 +686,7 @@ class _FormPengumumanScreenState extends State<_FormPengumumanScreen> {
                 children: [
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    activeColor: _accent,
+                    activeThumbColor: _accent,
                     title: const Text('Tandai Penting',
                         style: TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: const Text('Tampil dengan warna & badge merah'),
@@ -693,7 +695,7 @@ class _FormPengumumanScreenState extends State<_FormPengumumanScreen> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    activeColor: _accent,
+                    activeThumbColor: _accent,
                     title: const Text('Sematkan di atas',
                         style: TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: const Text('Selalu tampil paling atas'),
@@ -702,7 +704,7 @@ class _FormPengumumanScreenState extends State<_FormPengumumanScreen> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    activeColor: _accent,
+                    activeThumbColor: _accent,
                     title: const Text('Publikasikan sekarang',
                         style: TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: const Text('Nonaktif = disimpan sebagai draf'),

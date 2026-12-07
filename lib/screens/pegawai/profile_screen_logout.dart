@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:simpeg_mobile/login_screen.dart';
 import '../../services/api_service.dart';
-import '../../services/onesignal_service.dart';
 
 Future<void> confirmLogoutPatched(context) async {
   const danger = Color(0xFFE74C3C);
@@ -50,13 +49,15 @@ Future<void> confirmLogoutPatched(context) async {
             ),
           ],
         ),
-        content: const Text(
-          'Kamu akan keluar dari akun ini dan perlu login ulang untuk mengakses aplikasi.',
-          style: TextStyle(
-            fontSize: 14,
-            color: hintGrey,
-            height: 1.5,
-            letterSpacing: 0.1,
+        content: const SingleChildScrollView(
+          child: Text(
+            'Kamu akan keluar dari akun ini dan perlu login ulang untuk mengakses aplikasi.',
+            style: TextStyle(
+              fontSize: 14,
+              color: hintGrey,
+              height: 1.5,
+              letterSpacing: 0.1,
+            ),
           ),
         ),
         actions: [

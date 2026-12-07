@@ -8,7 +8,11 @@ import '../../models/pegawai_data.dart';
 import '../../models/user_role.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/period_helper.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
+import '../../widgets/insentif_rincian_card.dart';
+import '../../widgets/previous_period_widgets.dart';
 import 'payroll_screen.dart' show formatRupiah;
 
 // ============================================================================
@@ -192,7 +196,8 @@ Future<Map<String, String>> _fetchPegawaiProfile(AppUser? user) async {
 }
 
 /// Mengambil data resmi Tunjangan Pendidikan dari tabel `tunjangan_pendidikan`
-/// yang memuat rincian asli GAPOK, Tunjangan Istri/Anak, dan Potongan
+/// yang memuat rincian asli GAPOK, Tunjangan Istri/Anak, dan Potongan,
+/// diurutkan dari periode terbaru ke terlama.
 Future<List<TunjanganPendidikanItem>> _fetchTunjanganPendidikan(
     AppUser? user) async {
   final nik = user?.nik;
@@ -206,7 +211,10 @@ Future<List<TunjanganPendidikanItem>> _fetchTunjanganPendidikan(
         if (rawList is List && rawList.isNotEmpty) {
           for (final item in rawList) {
             final map = Map<String, dynamic>.from(item as Map);
-            final bulanLabel = (map['bulan_label'] ?? '2026').toString();
+            final bulanLabel =
+                (map['bulan_label'] ?? '${map['tahun'] ?? DateTime.now().year}')
+                    .toString()
+                    .trim();
             final yearMatch = RegExp(r'\b(20\d\d)\b').firstMatch(bulanLabel);
             final tahun = yearMatch?.group(1) ??
                 (map['tahun'] ?? DateTime.now().year).toString();
@@ -228,7 +236,7 @@ Future<List<TunjanganPendidikanItem>> _fetchTunjanganPendidikan(
             }
 
             items.add(TunjanganPendidikanItem(
-              id: map['id'] as int?,
+              id: _toInt(map['id']),
               tahun: tahun,
               bulanLabel: bulanLabel,
               tanggalCair: tanggalCair,
@@ -240,7 +248,14 @@ Future<List<TunjanganPendidikanItem>> _fetchTunjanganPendidikan(
               potonganKas: _toInt(map['potongan_kas']),
             ));
           }
-          if (items.isNotEmpty) return items;
+          if (items.isNotEmpty) {
+            return sortByPeriodDesc(
+              items,
+              labelOf: (e) => e.bulanLabel,
+              idOf: (e) => e.id ?? 0,
+              dedupeByPeriod: true,
+            );
+          }
         }
       }
     } catch (e) {
@@ -277,7 +292,11 @@ Future<List<InsentifItem>> _fetchInsentif(
         }
 
         if (items.isNotEmpty) {
-          return items;
+          return sortByPeriodDesc(
+            items,
+            labelOf: (e) => e.periode,
+            dedupeByPeriod: true,
+          );
         }
       }
     } catch (e) {
@@ -289,7 +308,501 @@ Future<List<InsentifItem>> _fetchInsentif(
 }
 
 // ============================================================================
-// WIDGET SCREEN
+// PDF HELPERS & BUILDERS (SHARED)
+// ============================================================================
+
+String _formatNominal(int value) {
+  final str = value.toString();
+  final buffer = StringBuffer();
+  for (int i = 0; i < str.length; i++) {
+    final posFromRight = str.length - i;
+    buffer.write(str[i]);
+    if (posFromRight > 1 && posFromRight % 3 == 1) {
+      buffer.write('.');
+    }
+  }
+  return buffer.toString();
+}
+
+pw.Widget _pdfRowItem(
+  String label,
+  dynamic value, {
+  bool bold = false,
+  double labelWidth = 155,
+  double numberWidth = 65,
+  bool isNumber = true,
+}) {
+  final style = pw.TextStyle(
+    fontSize: 8.2,
+    fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+    color: PdfColors.black,
+  );
+  return pw.Padding(
+    padding: const pw.EdgeInsets.symmetric(vertical: 0.9),
+    child: pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.SizedBox(
+          width: labelWidth,
+          child: pw.Text(label, style: style),
+        ),
+        pw.Text(' : ', style: style),
+        if (isNumber)
+          pw.SizedBox(
+            width: numberWidth,
+            child: pw.Text(
+              value is int ? _formatNominal(value) : value.toString(),
+              textAlign: pw.TextAlign.right,
+              style: style,
+            ),
+          )
+        else
+          pw.Expanded(
+            child: pw.Text(value.toString(), style: style),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Page 1: Dokumen Resmi Tunjangan Pendidikan
+pw.Widget _buildPendidikanPdfContent({
+  required TunjanganPendidikanItem item,
+  required Map<String, String> profile,
+}) {
+  final gapok = item.gapok;
+  final tunjIstri = item.tunjanganIstri;
+  final tunjAnak = item.tunjanganAnak;
+  final potKoperasi = item.potonganKoperasi;
+  final potKas = item.potonganKas;
+
+  final totPendapatan = item.totalPendapatan;
+  final totPotongan = item.totalPotongan;
+  final diterima = item.totalDiterima;
+  final periodeLabel = item.bulanLabel.trim().isNotEmpty
+      ? item.bulanLabel.toUpperCase()
+      : item.tahun.toUpperCase();
+
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.center,
+    children: [
+      pw.Text(
+        'PERUMDAM TIRTA DARMA AYU KAB. INDRAMAYU',
+        style: pw.TextStyle(
+          fontSize: 11,
+          fontWeight: pw.FontWeight.bold,
+          color: PdfColors.black,
+        ),
+      ),
+      pw.SizedBox(height: 3),
+      pw.Text(
+        'DAFTAR TUNJANGAN PENDIDIKAN & POTONGAN BULAN : $periodeLabel',
+        style: pw.TextStyle(
+          fontSize: 10,
+          fontWeight: pw.FontWeight.bold,
+          color: PdfColors.black,
+        ),
+      ),
+      pw.SizedBox(height: 16),
+      pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          // Left Column
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                _pdfRowItem('NIK', profile['nik'] ?? '-', isNumber: false),
+                _pdfRowItem('NAMA', (profile['nama'] ?? '-').toUpperCase(),
+                    isNumber: false),
+                _pdfRowItem('GOLONGAN', profile['golongan'] ?? '-',
+                    isNumber: false),
+                _pdfRowItem('UNIT KERJA',
+                    (profile['unitKerja'] ?? '-').toUpperCase(),
+                    isNumber: false),
+                _pdfRowItem('JABATAN',
+                    (profile['jabatan'] ?? '-').toUpperCase(),
+                    isNumber: false),
+                _pdfRowItem('GAPOK', gapok),
+                _pdfRowItem('TUNJANGAN ISTRI', tunjIstri),
+                _pdfRowItem('TUNJANGAN ANAK', tunjAnak),
+                _pdfRowItem('JUMLAH PENDAPATAN', totPendapatan, bold: true),
+              ],
+            ),
+          ),
+          pw.SizedBox(width: 25),
+          // Right Column
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.SizedBox(height: 52), // sejajar dengan GAPOK
+                _pdfRowItem('POTONGAN KOPERASI', potKoperasi, labelWidth: 195),
+                _pdfRowItem('POTONGAN KAS', potKas, labelWidth: 195),
+                _pdfRowItem('JUMLAH POTONGAN NON-INSENTIF', totPotongan,
+                    bold: true, labelWidth: 195),
+                _pdfRowItem('JUMLAH INSENTIF DITERIMA', diterima,
+                    bold: true, labelWidth: 195),
+              ],
+            ),
+          ),
+        ],
+      ),
+      pw.SizedBox(height: 14),
+      pw.Align(
+        alignment: pw.Alignment.centerLeft,
+        child: pw.Text(
+          'SLIP TUNJANGAN PENDIDIKAN INI SUDAH DISETUJUI OLEH DIREKSI NAMUN SEGALA BENTUK PENYALAH GUNAAN SLIP TUNJANGAN PENDIDIKAN BUKAN MENJADI TANGGUNG JAWAB PERUMDAM TIRTA DARMA AYU.',
+          style: pw.TextStyle(
+            fontSize: 7.5,
+            fontStyle: pw.FontStyle.italic,
+            color: PdfColors.black,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// Page 2: Dokumen Resmi Insentif Pekerjaan
+pw.Widget _buildInsentifPdfContent(InsentifSlipDetail slip) {
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.center,
+    children: [
+      pw.Text(
+        'PERUMDAM TIRTA DARMA AYU KAB. INDRAMAYU',
+        style: pw.TextStyle(
+          fontSize: 11,
+          fontWeight: pw.FontWeight.bold,
+          color: PdfColors.black,
+        ),
+      ),
+      pw.SizedBox(height: 3),
+      pw.Text(
+        'DAFTAR INSENTIF PEKERJAAN & POTONGAN BULAN : ${slip.bulanLabel}',
+        style: pw.TextStyle(
+          fontSize: 10,
+          fontWeight: pw.FontWeight.bold,
+          color: PdfColors.black,
+        ),
+      ),
+      pw.SizedBox(height: 16),
+      pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          // Left Column (Identitas & Insentif)
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                _pdfRowItem('NIK', slip.nik, isNumber: false),
+                _pdfRowItem('NAMA', slip.nama.toUpperCase(), isNumber: false),
+                _pdfRowItem('GOLONGAN', slip.golongan, isNumber: false),
+                _pdfRowItem('UNIT KERJA', slip.unitKerja.toUpperCase(),
+                    isNumber: false),
+                _pdfRowItem('JABATAN', slip.jabatan.toUpperCase(),
+                    isNumber: false),
+                _pdfRowItem('INSENTIF JABATAN', slip.insentifJabatan),
+                _pdfRowItem('INSENTIF PRESTASI', slip.insentifPrestasi),
+                _pdfRowItem('INSENTIF TRANSPORTASI', slip.insentifTransportasi),
+                _pdfRowItem('INSENTIF PANGAN', slip.insentifPangan),
+                _pdfRowItem(
+                    'INSENTIF BPJS KESEHATAN', slip.insentifBpjsKesehatan),
+                _pdfRowItem('INSENTIF PERUMAHAN', slip.insentifPerumahan),
+                _pdfRowItem(
+                    'INSENTIF BPJS TENAGA KERJA', slip.insentifBpjsTenagaKerja),
+                _pdfRowItem('INSENTIF PERUSAHAAN', slip.insentifPerusahaan),
+                _pdfRowItem('LEMBUR', slip.lembur),
+                _pdfRowItem('INSENTIF PAJAK', slip.insentifPajak),
+                _pdfRowItem('INSENTIF AIR MINUM', slip.insentifAirMinum),
+                _pdfRowItem('INSENTIF KOMUNIKASI', slip.insentifKomunikasi),
+                _pdfRowItem('JUMLAH INSENTIF', slip.jumlahInsentif, bold: true),
+                pw.SizedBox(height: 10),
+                pw.Text(
+                  'SLIP INSENTIF INI SUDAH DISETUJUI OLEH DIREKSI\nNAMUN SEGALA BENTUK PENYALAH GUNAAN SLIP\nBUKAN MENJADI TANGGUNG JAWAB KAMI.',
+                  style: pw.TextStyle(
+                    fontSize: 7.5,
+                    fontStyle: pw.FontStyle.italic,
+                    color: PdfColors.black,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(width: 25),
+          // Right Column (Potongan)
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.SizedBox(height: 38), // sejajar dengan UNIT KERJA
+                _pdfRowItem(
+                    'POTONGAN SANKSI PERUSAHAAN', slip.potonganSanksiPerusahaan,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN PMI / LAIN-LAIN', slip.potonganPmiLain,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN DAPENMA', slip.potonganDapenma,
+                    labelWidth: 195),
+                _pdfRowItem(
+                    'POTONGAN BPJS TENAGA KERJA', slip.potonganBpjsTenagaKerja,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN PERUMAHAN', slip.potonganPerumahan,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN INSENTIF PERUSAHAAN',
+                    slip.potonganInsentifPerusahaan,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN KORPRI', slip.potonganKorpri,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN PAJAK', slip.potonganPajak,
+                    labelWidth: 195),
+                _pdfRowItem(
+                    'POTONGAN BPJS KESEHATAN', slip.potonganBpjsKesehatan,
+                    labelWidth: 195),
+                _pdfRowItem(
+                    'JUMLAH POTONGAN INSENTIF', slip.jumlahPotonganInsentif,
+                    bold: true, labelWidth: 195),
+                _pdfRowItem('POTONGAN KOPERASI', slip.potonganKoperasi,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN DARMA WANITA', slip.potonganDarmaWanita,
+                    labelWidth: 195),
+                _pdfRowItem(
+                    'POTONGAN REKENING AIR MINUM', slip.potonganRekeningAirMinum,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN KAS', slip.potonganKas, labelWidth: 195),
+                _pdfRowItem('POTONGAN BANK BJB', slip.potonganBankBjb,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN BANK BJBS', slip.potonganBankBjbs,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN BANK BTN', slip.potonganBankBtn,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN BANK BPR', slip.potonganBankBpr,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN ASURANSI', slip.potonganAsuransi,
+                    labelWidth: 195),
+                _pdfRowItem('POTONGAN ZAKAT PROFESI', slip.potonganZakatProfesi,
+                    labelWidth: 195),
+                _pdfRowItem('JUMLAH POTONGAN NON-INSENTIF',
+                    slip.jumlahPotonganNonInsentif,
+                    bold: true, labelWidth: 195),
+                _pdfRowItem('JUMLAH INSENTIF DITERIMA', slip.jumlahDiterima,
+                    bold: true, labelWidth: 195),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+// ============================================================================
+// SHARED UI SECTIONS
+// ============================================================================
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color accentColor;
+
+  const _SectionHeader({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 12),
+      child: Row(
+        children: [
+          GlassIconBox(
+            icon: icon,
+            color: accentColor,
+            size: 34,
+            iconSize: 17,
+            borderRadius: 10,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: AppColors.textSecondary(context),
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color:
+                        AppColors.textSecondary(context).withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PendidikanDetailBlock extends StatelessWidget {
+  final TunjanganPendidikanItem item;
+  final ValueChanged<TunjanganPendidikanItem> onDownloadPdf;
+
+  static const Color tealStart = Color(0xFF16A085);
+  static const Color tealEnd = Color(0xFF0E745E);
+
+  const _PendidikanDetailBlock({
+    required this.item,
+    required this.onDownloadPdf,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GlassHeroBanner(
+          label: 'Tunjangan Pendidikan · ${item.bulanLabel}',
+          amountText: formatRupiah(item.totalDiterima),
+          subtitle: 'Tunjangan Pendidikan Tahun ${item.tahun}',
+          startColor: tealStart,
+          endColor: tealEnd,
+          showDownloadIcon: true,
+          onTap: () => onDownloadPdf(item),
+        ),
+        const SizedBox(height: 18),
+        const Padding(
+          padding: EdgeInsets.only(left: 4, bottom: 8),
+          child: GlassSectionLabel('RINCIAN KOMPONEN'),
+        ),
+        InfoCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SlipComponentRow(
+                label: 'Gaji Pokok (GAPOK)',
+                value: formatRupiah(item.gapok),
+              ),
+              if (item.tunjanganIstri > 0)
+                SlipComponentRow(
+                  label: 'Tunjangan Istri',
+                  value: formatRupiah(item.tunjanganIstri),
+                ),
+              if (item.tunjanganAnak > 0)
+                SlipComponentRow(
+                  label: 'Tunjangan Anak',
+                  value: formatRupiah(item.tunjanganAnak),
+                ),
+              SlipComponentRow(
+                label: 'Jumlah Pendapatan',
+                value: formatRupiah(item.totalPendapatan),
+                isSubtotal: true,
+              ),
+              const SizedBox(height: 4),
+              Divider(height: 1, color: AppColors.divider(context)),
+              const SizedBox(height: 4),
+              SlipComponentRow(
+                label: 'Potongan Koperasi',
+                value: formatRupiah(item.potonganKoperasi),
+              ),
+              SlipComponentRow(
+                label: 'Potongan Kas',
+                value: formatRupiah(item.potonganKas),
+              ),
+              if (item.totalPotongan > 0)
+                SlipComponentRow(
+                  label: 'Jumlah Potongan',
+                  value: '- ${formatRupiah(item.totalPotongan)}',
+                  isSubtotal: true,
+                ),
+              const SizedBox(height: 12),
+              GlassHighlightRow(
+                label: 'Total Diterima',
+                subtitle: 'Bersih non-potongan',
+                value: formatRupiah(item.totalDiterima),
+                accentColor: tealStart,
+                valueFontSize: 16.5,
+              ),
+              const SizedBox(height: 10),
+              InfoRow(
+                label: 'Tanggal Pencairan',
+                value: item.tanggalCair,
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Status',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary(context),
+                    ),
+                  ),
+                  StatusBadge.auto(item.status),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InsentifDetailBlock extends StatelessWidget {
+  final InsentifItem item;
+  final ValueChanged<InsentifItem> onDownloadPdf;
+
+  static const Color purpleStart = Color(0xFF9B59D9);
+  static const Color purpleEnd = Color(0xFF6C3FB5);
+
+  const _InsentifDetailBlock({
+    required this.item,
+    required this.onDownloadPdf,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final total = item.slip?.jumlahDiterima ?? item.jumlah;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GlassHeroBanner(
+          label: 'Insentif Pekerjaan · ${item.periode}',
+          amountText: formatRupiah(total),
+          subtitle: item.judul,
+          startColor: purpleStart,
+          endColor: purpleEnd,
+          showDownloadIcon: true,
+          onTap: () => onDownloadPdf(item),
+        ),
+        const SizedBox(height: 18),
+        const Padding(
+          padding: EdgeInsets.only(left: 4, bottom: 8),
+          child: GlassSectionLabel('RINCIAN KOMPONEN'),
+        ),
+        InsentifRincianCard(item: item),
+      ],
+    );
+  }
+}
+
+// ============================================================================
+// MAIN WIDGET SCREEN
 // ============================================================================
 
 class TunjanganPendidikanScreen extends StatefulWidget {
@@ -302,16 +815,10 @@ class TunjanganPendidikanScreen extends StatefulWidget {
 }
 
 class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
-  static const Color navy = Color(0xFF0D2C6E);
-  static const Color purpleStart = Color(0xFF9B59D9);
-  static const Color purpleEnd = Color(0xFF6C3FB5);
-
   late Future<Map<String, String>> _profileFuture;
   late Future<List<TunjanganPendidikanItem>> _pendidikanFuture;
   late Future<List<InsentifItem>> _insentifFuture;
 
-  int _selectedPendidikanIndex = 0;
-  int _selectedInsentifIndex = 0;
   bool _isGeneratingPdf = false;
 
   @override
@@ -335,307 +842,10 @@ class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
     await Future.wait([_pendidikanFuture, _insentifFuture]);
   }
 
-  // ==========================================================================
-  // PDF HELPERS & BUILDERS
-  // ==========================================================================
-
-  static String _formatNominal(int value) {
-    final str = value.toString();
-    final buffer = StringBuffer();
-    for (int i = 0; i < str.length; i++) {
-      final posFromRight = str.length - i;
-      buffer.write(str[i]);
-      if (posFromRight > 1 && posFromRight % 3 == 1) {
-        buffer.write('.');
-      }
-    }
-    return buffer.toString();
-  }
-
-  static pw.Widget _pdfRowItem(
-    String label,
-    dynamic value, {
-    bool bold = false,
-    double labelWidth = 155,
-    double numberWidth = 65,
-    bool isNumber = true,
-  }) {
-    final style = pw.TextStyle(
-      fontSize: 8.2,
-      fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-      color: PdfColors.black,
-    );
-    return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 0.9),
-      child: pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.SizedBox(
-            width: labelWidth,
-            child: pw.Text(label, style: style),
-          ),
-          pw.Text(' : ', style: style),
-          if (isNumber)
-            pw.SizedBox(
-              width: numberWidth,
-              child: pw.Text(
-                value is int ? _formatNominal(value) : value.toString(),
-                textAlign: pw.TextAlign.right,
-                style: style,
-              ),
-            )
-          else
-            pw.Expanded(
-              child: pw.Text(value.toString(), style: style),
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// Page 1: Dokumen Resmi Tunjangan Pendidikan
-  static pw.Widget _buildPendidikanPdfContent({
-    required TunjanganPendidikanItem item,
-    required Map<String, String> profile,
-  }) {
-    final gapok = item.gapok;
-    final tunjIstri = item.tunjanganIstri;
-    final tunjAnak = item.tunjanganAnak;
-    final potKoperasi = item.potonganKoperasi;
-    final potKas = item.potonganKas;
-
-    final totPendapatan = item.totalPendapatan;
-    final totPotongan = item.totalPotongan;
-    final diterima = item.totalDiterima;
-
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.center,
-      children: [
-        pw.Text(
-          'PERUMDAM TIRTA DARMA AYU KAB. INDRAMAYU',
-          style: pw.TextStyle(
-            fontSize: 11,
-            fontWeight: pw.FontWeight.bold,
-            color: PdfColors.black,
-          ),
-        ),
-        pw.SizedBox(height: 3),
-        pw.Text(
-          'DAFTAR TUNJANGAN PENDIDIKAN & POTONGAN BULAN : ${item.tahun.toUpperCase()}',
-          style: pw.TextStyle(
-            fontSize: 10,
-            fontWeight: pw.FontWeight.bold,
-            color: PdfColors.black,
-          ),
-        ),
-        pw.SizedBox(height: 16),
-        pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            // Left Column
-            pw.Expanded(
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  _pdfRowItem('NIK', profile['nik'] ?? '-', isNumber: false),
-                  _pdfRowItem('NAMA', (profile['nama'] ?? '-').toUpperCase(),
-                      isNumber: false),
-                  _pdfRowItem('GOLONGAN', profile['golongan'] ?? '-',
-                      isNumber: false),
-                  _pdfRowItem('UNIT KERJA',
-                      (profile['unitKerja'] ?? '-').toUpperCase(),
-                      isNumber: false),
-                  _pdfRowItem('JABATAN',
-                      (profile['jabatan'] ?? '-').toUpperCase(),
-                      isNumber: false),
-                  _pdfRowItem('GAPOK', gapok),
-                  _pdfRowItem('TUNJANGAN ISTRI', tunjIstri),
-                  _pdfRowItem('TUNJANGAN ANAK', tunjAnak),
-                  _pdfRowItem('JUMLAH PENDAPATAN', totPendapatan, bold: true),
-                ],
-              ),
-            ),
-            pw.SizedBox(width: 25),
-            // Right Column
-            pw.Expanded(
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.SizedBox(height: 52), // sejajar dengan GAPOK
-                  _pdfRowItem('POTONGAN KOPERASI', potKoperasi, labelWidth: 195),
-                  _pdfRowItem('POTONGAN KAS', potKas, labelWidth: 195),
-                  _pdfRowItem('JUMLAH POTONGAN NON-INSENTIF', totPotongan,
-                      bold: true, labelWidth: 195),
-                  _pdfRowItem('JUMLAH INSENTIF DITERIMA', diterima,
-                      bold: true, labelWidth: 195),
-                ],
-              ),
-            ),
-          ],
-        ),
-        pw.SizedBox(height: 14),
-        pw.Align(
-          alignment: pw.Alignment.centerLeft,
-          child: pw.Text(
-            'SLIP GAJI INI SUDAH DISETUJUI OLEH DIREKSI NAMUN SEGALA BENTUK PENYALAH GUNAAN SLIP GAJI BUKAN MENJADI TANGGUNG JAWAB PERUMDAM TIRTA DARMA AYU.',
-            style: pw.TextStyle(
-              fontSize: 7.5,
-              fontStyle: pw.FontStyle.italic,
-              color: PdfColors.black,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Page 2: Dokumen Resmi Insentif Pekerjaan
-  static pw.Widget _buildInsentifPdfContent(InsentifSlipDetail slip) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.center,
-      children: [
-        pw.Text(
-          'PERUMDAM TIRTA DARMA AYU KAB. INDRAMAYU',
-          style: pw.TextStyle(
-            fontSize: 11,
-            fontWeight: pw.FontWeight.bold,
-            color: PdfColors.black,
-          ),
-        ),
-        pw.SizedBox(height: 3),
-        pw.Text(
-          'DAFTAR INSENTIF PEKERJAAN & POTONGAN BULAN : ${slip.bulanLabel}',
-          style: pw.TextStyle(
-            fontSize: 10,
-            fontWeight: pw.FontWeight.bold,
-            color: PdfColors.black,
-          ),
-        ),
-        pw.SizedBox(height: 16),
-        pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            // Left Column (Identitas & Insentif)
-            pw.Expanded(
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  _pdfRowItem('NIK', slip.nik, isNumber: false),
-                  _pdfRowItem('NAMA', slip.nama.toUpperCase(), isNumber: false),
-                  _pdfRowItem('GOLONGAN', slip.golongan, isNumber: false),
-                  _pdfRowItem('UNIT KERJA', slip.unitKerja.toUpperCase(),
-                      isNumber: false),
-                  _pdfRowItem('JABATAN', slip.jabatan.toUpperCase(),
-                      isNumber: false),
-                  _pdfRowItem('INSENTIF JABATAN', slip.insentifJabatan),
-                  _pdfRowItem('INSENTIF PRESTASI', slip.insentifPrestasi),
-                  _pdfRowItem(
-                      'INSENTIF TRANSPORTASI', slip.insentifTransportasi),
-                  _pdfRowItem('INSENTIF PANGAN', slip.insentifPangan),
-                  _pdfRowItem(
-                      'INSENTIF BPJS KESEHATAN', slip.insentifBpjsKesehatan),
-                  _pdfRowItem('INSENTIF PERUMAHAN', slip.insentifPerumahan),
-                  _pdfRowItem('INSENTIF BPJS TENAGA KERJA',
-                      slip.insentifBpjsTenagaKerja),
-                  _pdfRowItem('INSENTIF PERUSAHAAN', slip.insentifPerusahaan),
-                  _pdfRowItem('LEMBUR', slip.lembur),
-                  _pdfRowItem('INSENTIF PAJAK', slip.insentifPajak),
-                  _pdfRowItem('INSENTIF AIR MINUM', slip.insentifAirMinum),
-                  _pdfRowItem('INSENTIF KOMUNIKASI', slip.insentifKomunikasi),
-                  _pdfRowItem('JUMLAH INSENTIF', slip.jumlahInsentif,
-                      bold: true),
-                  pw.SizedBox(height: 10),
-                  pw.Text(
-                    'SLIP INSENTIF INI SUDAH DISETUJUI OLEH DIREKSI\nNAMUN SEGALA BENTUK PENYALAH GUNAAN SLIP\nBUKAN MENJADI TANGGUNG JAWAB KAMI.',
-                    style: pw.TextStyle(
-                      fontSize: 7.5,
-                      fontStyle: pw.FontStyle.italic,
-                      color: PdfColors.black,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(width: 25),
-            // Right Column (Potongan)
-            pw.Expanded(
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.SizedBox(height: 38), // sejajar dengan UNIT KERJA
-                  _pdfRowItem('POTONGAN SANKSI PERUSAHAAN',
-                      slip.potonganSanksiPerusahaan,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN PMI / LAIN-LAIN',
-                      slip.potonganPmiLain,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN DAPENMA', slip.potonganDapenma,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN BPJS TENAGA KERJA',
-                      slip.potonganBpjsTenagaKerja,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN PERUMAHAN', slip.potonganPerumahan,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN INSENTIF PERUSAHAAN',
-                      slip.potonganInsentifPerusahaan,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN KORPRI', slip.potonganKorpri,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN PAJAK', slip.potonganPajak,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN BPJS KESEHATAN',
-                      slip.potonganBpjsKesehatan,
-                      labelWidth: 195),
-                  _pdfRowItem('JUMLAH POTONGAN INSENTIF',
-                      slip.jumlahPotonganInsentif,
-                      bold: true, labelWidth: 195),
-                  _pdfRowItem('POTONGAN KOPERASI', slip.potonganKoperasi,
-                      labelWidth: 195),
-                  _pdfRowItem(
-                      'POTONGAN DARMA WANITA', slip.potonganDarmaWanita,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN REKENING AIR MINUM',
-                      slip.potonganRekeningAirMinum,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN KAS', slip.potonganKas,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN BANK BJB', slip.potonganBankBjb,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN BANK BJBS', slip.potonganBankBjbs,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN BANK BTN', slip.potonganBankBtn,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN BANK BPR', slip.potonganBankBpr,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN ASURANSI', slip.potonganAsuransi,
-                      labelWidth: 195),
-                  _pdfRowItem('POTONGAN ZAKAT PROFESI',
-                      slip.potonganZakatProfesi,
-                      labelWidth: 195),
-                  _pdfRowItem('JUMLAH POTONGAN NON-INSENTIF',
-                      slip.jumlahPotonganNonInsentif,
-                      bold: true, labelWidth: 195),
-                  _pdfRowItem(
-                      'JUMLAH INSENTIF DITERIMA', slip.jumlahDiterima,
-                      bold: true, labelWidth: 195),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  // ==========================================================================
-  // ACTION DOWNLOADS
-  // ==========================================================================
-
   Future<void> _downloadPendidikanPdf(TunjanganPendidikanItem item) async {
     setState(() => _isGeneratingPdf = true);
     try {
       final profile = await _profileFuture;
-
       final doc = pw.Document();
       doc.addPage(
         pw.Page(
@@ -647,11 +857,11 @@ class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
           ),
         ),
       );
-
       final bytes = await doc.save();
+      final fileLabel = item.bulanLabel.replaceAll(' ', '_');
       await Printing.sharePdf(
         bytes: bytes,
-        filename: 'TUNJANGAN_PENDIDIKAN_${item.tahun}.pdf',
+        filename: 'TUNJANGAN_PENDIDIKAN_$fileLabel.pdf',
       );
     } catch (e) {
       if (mounted) {
@@ -705,68 +915,66 @@ class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
     }
   }
 
-  /// Mengunduh SATU file PDF gabungan: Page 1 Tunjangan Pendidikan, Page 2 Insentif Pekerjaan
+  /// Mengunduh SATU file PDF gabungan periode terbaru:
+  /// Page 1 Tunjangan Pendidikan, Page 2 Insentif Pekerjaan.
   Future<void> _downloadCombinedPdf(
     TunjanganPendidikanItem? pendItem,
     InsentifItem? insItem,
   ) async {
+    if (pendItem == null && insItem == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Belum ada data tunjangan pendidikan maupun insentif.'),
+        ),
+      );
+      return;
+    }
+
     setState(() => _isGeneratingPdf = true);
     try {
       final profile = await _profileFuture;
-
-      final activePendItem = pendItem ??
-          TunjanganPendidikanItem(
-            tahun: DateTime.now().year.toString(),
-            bulanLabel: 'TAHUN ${DateTime.now().year}',
-            tanggalCair: '-',
-            status: 'DITERBITKAN',
-            gapok: 0,
-            tunjanganIstri: 0,
-            tunjanganAnak: 0,
-            potonganKoperasi: 0,
-            potonganKas: 0,
-          );
-
-      final activeInsSlip = insItem?.slip ??
-          InsentifSlipDetail(
-            bulanLabel: (insItem?.periode ??
-                    'TAHUN ${DateTime.now().year}')
-                .toUpperCase(),
-            nik: profile['nik'] ?? '-',
-            nama: profile['nama'] ?? '-',
-            golongan: profile['golongan'] ?? '-',
-            unitKerja: profile['unitKerja'] ?? '-',
-            jabatan: profile['jabatan'] ?? '-',
-          );
-
       final doc = pw.Document();
 
-      // Page 1: Rincian Tunjangan Pendidikan
-      doc.addPage(
-        pw.Page(
-          pageFormat: PdfPageFormat.a4.landscape,
-          margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-          build: (context) => _buildPendidikanPdfContent(
-            item: activePendItem,
-            profile: profile,
+      if (pendItem != null) {
+        doc.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat.a4.landscape,
+            margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+            build: (context) => _buildPendidikanPdfContent(
+              item: pendItem,
+              profile: profile,
+            ),
           ),
-        ),
-      );
+        );
+      }
 
-      // Page 2: Rincian Insentif Pekerjaan
-      doc.addPage(
-        pw.Page(
-          pageFormat: PdfPageFormat.a4.landscape,
-          margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-          build: (context) => _buildInsentifPdfContent(activeInsSlip),
-        ),
-      );
+      if (insItem != null) {
+        final activeInsSlip = insItem.slip ??
+            InsentifSlipDetail(
+              bulanLabel: insItem.periode.toUpperCase(),
+              nik: profile['nik'] ?? '-',
+              nama: profile['nama'] ?? '-',
+              golongan: profile['golongan'] ?? '-',
+              unitKerja: profile['unitKerja'] ?? '-',
+              jabatan: profile['jabatan'] ?? '-',
+            );
+        doc.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat.a4.landscape,
+            margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+            build: (context) => _buildInsentifPdfContent(activeInsSlip),
+          ),
+        );
+      }
 
       final bytes = await doc.save();
-      final tahunLabel = activePendItem.tahun;
+      final periodLabel = (pendItem?.bulanLabel ?? insItem?.periode ?? '')
+          .replaceAll(' ', '_');
+      final fileSuffix =
+          periodLabel.isNotEmpty ? periodLabel : '${DateTime.now().year}';
       await Printing.sharePdf(
         bytes: bytes,
-        filename: 'TUNJANGAN_PENDIDIKAN_DAN_INSENTIF_$tahunLabel.pdf',
+        filename: 'TUNJANGAN_PENDIDIKAN_DAN_INSENTIF_$fileSuffix.pdf',
       );
     } catch (e) {
       if (mounted) {
@@ -779,303 +987,19 @@ class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
     }
   }
 
-  // ==========================================================================
-  // UI WIDGET BUILDERS
-  // ==========================================================================
-
-  Widget _buildSectionHeader({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Color accentColor,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 12),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, size: 16, color: accentColor),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: AppColors.textSecondary(context),
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary(context).withValues(alpha: 0.8),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionSubHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textSecondary(context),
-          letterSpacing: 0.6,
-        ),
-      ),
-    );
-  }
-
-  Widget _rincianRow(String label, String value, {bool isSubtotal = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3.5),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: isSubtotal ? FontWeight.w600 : FontWeight.normal,
-              color: isSubtotal
-                  ? AppColors.textPrimary(context)
-                  : AppColors.textSecondary(context),
-            ),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: isSubtotal ? FontWeight.bold : FontWeight.w500,
-              color: isSubtotal ? navy : AppColors.textPrimary(context),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInsentifHeroCard(InsentifItem item) {
-    final total = item.slip?.jumlahDiterima ?? item.jumlah;
-    return InkWell(
-      onTap: () => _downloadInsentifPdf(item),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [purpleStart, purpleEnd],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: purpleEnd.withValues(alpha: 0.35),
-              blurRadius: 16,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'Insentif Pekerjaan · ${item.periode}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                const Icon(
-                  Icons.file_download_outlined,
-                  size: 14,
-                  color: Colors.white70,
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              formatRupiah(total),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${item.judul}  (Ketuk untuk unduh slip PDF)',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.88),
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInsentifRiwayatCard(List<InsentifItem> riwayat) {
-    if (riwayat.isEmpty) {
-      return InfoCard(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Center(
-            child: Text(
-              'Belum ada data riwayat insentif',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AppColors.textSecondary(context),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    const icons = [
-      Icons.star_rounded,
-      Icons.wb_sunny_rounded,
-      Icons.check_box_rounded,
-    ];
-
-    return InfoCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Column(
-        children: [
-          for (int i = 0; i < riwayat.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: AppColors.divider(context)),
-            InkWell(
-              onTap: () {
-                setState(() => _selectedInsentifIndex = i);
-                _downloadInsentifPdf(riwayat[i]);
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1E7FA),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        icons[i % icons.length],
-                        color: const Color(0xFF8E44AD),
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            riwayat[i].judul,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.bold,
-                              color: navy,
-                            ),
-                          ),
-                          Text(
-                            riwayat[i].periode,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      formatRupiah(
-                        riwayat[i].slip?.jumlahDiterima ?? riwayat[i].jumlah,
-                      ),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: navy,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget _buildCekDetailButton(
-    TunjanganPendidikanItem? selectedPend,
-    InsentifItem? selectedIns,
+    TunjanganPendidikanItem? latestPend,
+    InsentifItem? latestIns,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: ElevatedButton.icon(
-            onPressed: _isGeneratingPdf
-                ? null
-                : () => _downloadCombinedPdf(selectedPend, selectedIns),
-            icon: _isGeneratingPdf
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.description_outlined, size: 19),
-            label: Text(
+        GlassPrimaryButton(
+          label:
               _isGeneratingPdf ? 'Menyiapkan PDF Gabungan...' : 'Cek Detail',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: navy,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
+          icon: Icons.description_outlined,
+          isLoading: _isGeneratingPdf,
+          onPressed: () => _downloadCombinedPdf(latestPend, latestIns),
         ),
         const SizedBox(height: 8),
         Center(
@@ -1092,15 +1016,11 @@ class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
     );
   }
 
-  // ==========================================================================
-  // BUILD
-  // ==========================================================================
-
   @override
   Widget build(BuildContext context) {
     return FeatureScaffold(
-      title: 'Tunjangan Pendidikan',
-      subtitle: 'Riwayat pencairan tunjangan pendidikan & insentif pekerjaan',
+      title: 'Tunjangan Pendidikan & Insentif Pekerjaan',
+      subtitle: 'Rincian tunjangan pendidikan & insentif pekerjaan terbaru',
       icon: Icons.school_rounded,
       child: RefreshIndicator(
         onRefresh: _refresh,
@@ -1121,256 +1041,350 @@ class _TunjanganPendidikanScreenState extends State<TunjanganPendidikanScreen> {
                 final pendData = pendSnapshot.data ?? [];
                 final insData = insSnapshot.data ?? [];
 
-                final selectedPendidikan = pendData.isNotEmpty
-                    ? pendData[_selectedPendidikanIndex.clamp(
-                        0, pendData.length - 1)]
-                    : null;
-
-                final activeInsentif = insData.isNotEmpty
-                    ? insData[_selectedInsentifIndex.clamp(
-                        0, insData.length - 1)]
-                    : null;
+                final latestPendidikan =
+                    pendData.isNotEmpty ? pendData.first : null;
+                final latestInsentif =
+                    insData.isNotEmpty ? insData.first : null;
+                final prevPendidikan = pendData.length > 1
+                    ? pendData.sublist(1)
+                    : <TunjanganPendidikanItem>[];
+                final prevInsentif =
+                    insData.length > 1 ? insData.sublist(1) : <InsentifItem>[];
 
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
                   children: [
-                    // ========================================================
-                    // BAGIAN 1: RINCIAN TUNJANGAN PENDIDIKAN
-                    // ========================================================
-                    _buildSectionHeader(
-                      title: 'RINCIAN TUNJANGAN PENDIDIKAN',
-                      subtitle:
-                          'Ketuk kartu untuk mengunduh slip PDF resmi tunjangan',
-                      icon: Icons.school_rounded,
-                      accentColor: const Color(0xFF16A085),
-                    ),
-                    if (pendData.isEmpty)
-                      InfoCard(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          child: Center(
-                            child: Text(
-                              'Belum ada data Tunjangan Pendidikan',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary(context),
-                              ),
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // ==================================================
+                            // BAGIAN 1: TUNJANGAN PENDIDIKAN (PERIODE TERBARU)
+                            // ==================================================
+                            const _SectionHeader(
+                              title: 'RINCIAN TUNJANGAN PENDIDIKAN',
+                              subtitle:
+                                  'Ketuk kartu untuk mengunduh slip PDF resmi tunjangan',
+                              icon: Icons.school_rounded,
+                              accentColor: Color(0xFF16A085),
                             ),
-                          ),
-                        ),
-                      )
-                    else
-                      for (int i = 0; i < pendData.length; i++) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: InkWell(
-                            onTap: () {
-                              setState(() => _selectedPendidikanIndex = i);
-                              _downloadPendidikanPdf(pendData[i]);
-                            },
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(16),
-                                border: i == _selectedPendidikanIndex
-                                    ? Border.all(
-                                        color: const Color(0xFF16A085),
-                                        width: 1.5,
-                                      )
-                                    : null,
-                              ),
-                              child: InfoCard(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // Header Kartu
-                                    Row(
-                                      children: [
-                                        Container(
-                                          width: 42,
-                                          height: 42,
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFDFF3EE),
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                          ),
-                                          child: const Icon(
-                                            Icons.school_rounded,
-                                            color: Color(0xFF16A085),
-                                            size: 20,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                'Tunjangan Pendidikan Tahun ${pendData[i].tahun}',
-                                                style: const TextStyle(
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: navy,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                'Periode: ${pendData[i].bulanLabel} · Ketuk untuk unduh slip PDF',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: Colors.grey[600],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        StatusBadge.auto(pendData[i].status),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 14),
-                                    const Divider(height: 1),
-                                    const SizedBox(height: 12),
-
-                                    // RINCIAN KOMPONEN PENDAPATAN & POTONGAN
-                                    Text(
-                                      'RINCIAN KOMPONEN',
+                            if (latestPendidikan == null)
+                              InfoCard(
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 14),
+                                  child: Center(
+                                    child: Text(
+                                      'Belum ada data Tunjangan Pendidikan',
                                       style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
                                         color: AppColors.textSecondary(context),
-                                        letterSpacing: 0.5,
                                       ),
                                     ),
-                                    const SizedBox(height: 8),
-                                    _rincianRow('Gaji Pokok (GAPOK)',
-                                        formatRupiah(pendData[i].gapok)),
-                                    if (pendData[i].tunjanganIstri > 0)
-                                      _rincianRow('Tunjangan Istri',
-                                          formatRupiah(pendData[i].tunjanganIstri)),
-                                    if (pendData[i].tunjanganAnak > 0)
-                                      _rincianRow('Tunjangan Anak',
-                                          formatRupiah(pendData[i].tunjanganAnak)),
-                                    _rincianRow(
-                                      'Jumlah Pendapatan',
-                                      formatRupiah(pendData[i].totalPendapatan),
-                                      isSubtotal: true,
-                                    ),
-
-                                    const SizedBox(height: 4),
-                                    Divider(
-                                        height: 1,
-                                        color: AppColors.divider(context)),
-                                    const SizedBox(height: 4),
-
-                                    _rincianRow('Potongan Koperasi',
-                                        formatRupiah(pendData[i].potonganKoperasi)),
-                                    _rincianRow('Potongan Kas',
-                                        formatRupiah(pendData[i].potonganKas)),
-                                    if (pendData[i].totalPotongan > 0)
-                                      _rincianRow(
-                                        'Jumlah Potongan',
-                                        '- ${formatRupiah(pendData[i].totalPotongan)}',
-                                        isSubtotal: true,
-                                      ),
-
-                                    const SizedBox(height: 12),
-
-                                    // TOTAL DITERIMA HIGHLIGHT BOX
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 14, vertical: 12),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFE8F6F3),
-                                        borderRadius:
-                                            BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: const Color(0xFF16A085)
-                                              .withValues(alpha: 0.3),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          const Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                'Total Diterima',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: Color(0xFF117A65),
-                                                ),
-                                              ),
-                                              Text(
-                                                'Bersih non-potongan',
-                                                style: TextStyle(
-                                                  fontSize: 9.5,
-                                                  color: Color(0xFF16A085),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          Text(
-                                            formatRupiah(
-                                                pendData[i].totalDiterima),
-                                            style: const TextStyle(
-                                              fontSize: 17,
-                                              fontWeight: FontWeight.bold,
-                                              color: Color(0xFF117A65),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-
-                                    const SizedBox(height: 10),
-                                    InfoRow(
-                                      label: 'Tanggal Pencairan',
-                                      value: pendData[i].tanggalCair,
-                                    ),
-                                  ],
+                                  ),
                                 ),
+                              )
+                            else
+                              _PendidikanDetailBlock(
+                                item: latestPendidikan,
+                                onDownloadPdf: _downloadPendidikanPdf,
                               ),
+
+                            const SizedBox(height: 24),
+
+                            // ==================================================
+                            // BAGIAN 2: INSENTIF PEKERJAAN (PERIODE TERBARU)
+                            // ==================================================
+                            const _SectionHeader(
+                              title: 'RINCIAN INSENTIF PEKERJAAN',
+                              subtitle:
+                                  'Ketuk kartu untuk mengunduh slip PDF resmi insentif pekerjaan',
+                              icon: Icons.stars_rounded,
+                              accentColor: Color(0xFF8E44AD),
                             ),
-                          ),
+                            if (latestInsentif == null)
+                              InfoCard(
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 14),
+                                  child: Center(
+                                    child: Text(
+                                      'Belum ada data Insentif Pekerjaan',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.textSecondary(context),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else
+                              _InsentifDetailBlock(
+                                item: latestInsentif,
+                                onDownloadPdf: _downloadInsentifPdf,
+                              ),
+
+                            const SizedBox(height: 26),
+
+                            // ==================================================
+                            // BAGIAN 3: TOMBOL CEK DETAIL & PERIODE SEBELUMNYA
+                            // ==================================================
+                            _buildCekDetailButton(
+                                latestPendidikan, latestInsentif),
+                            const SizedBox(height: 12),
+                            PreviousPeriodButton(
+                              label: 'Lihat Periode Sebelumnya',
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        _TunjanganPendidikanPreviousScreen(
+                                      profileFuture: _profileFuture,
+                                      pendHistory: prevPendidikan,
+                                      insHistory: prevInsentif,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
                         ),
-                      ],
-
-                    const SizedBox(height: 22),
-
-                    // ========================================================
-                    // BAGIAN 2: RINCIAN INSENTIF PEKERJAAN
-                    // ========================================================
-                    _buildSectionHeader(
-                      title: 'RINCIAN INSENTIF PEKERJAAN',
-                      subtitle:
-                          'Ketuk kartu hero/riwayat untuk unduh slip PDF resmi insentif pekerjaan',
-                      icon: Icons.stars_rounded,
-                      accentColor: const Color(0xFF8E44AD),
+                      ),
                     ),
-                    if (activeInsentif != null) ...[
-                      _buildInsentifHeroCard(activeInsentif),
-                      const SizedBox(height: 20),
-                    ],
-                    _buildSectionSubHeader('RIWAYAT INSENTIF'),
-                    _buildInsentifRiwayatCard(insData),
-
-                    const SizedBox(height: 30),
-
-                    // ========================================================
-                    // BAGIAN 3: TOMBOL CEK DETAIL (PDF GABUNGAN)
-                    // ========================================================
-                    _buildCekDetailButton(selectedPendidikan, activeInsentif),
                   ],
                 );
               },
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// HALAMAN PERIODE SEBELUMNYA (DITAMPILKAN PER PERIODE)
+// ============================================================================
+
+class _TunjanganPendidikanPreviousScreen extends StatefulWidget {
+  final Future<Map<String, String>> profileFuture;
+  final List<TunjanganPendidikanItem> pendHistory;
+  final List<InsentifItem> insHistory;
+
+  const _TunjanganPendidikanPreviousScreen({
+    required this.profileFuture,
+    required this.pendHistory,
+    required this.insHistory,
+  });
+
+  @override
+  State<_TunjanganPendidikanPreviousScreen> createState() =>
+      _TunjanganPendidikanPreviousScreenState();
+}
+
+class _TunjanganPendidikanPreviousScreenState
+    extends State<_TunjanganPendidikanPreviousScreen> {
+  int _activeTab = 0; // 0 = Tunjangan Pendidikan, 1 = Insentif Pekerjaan
+  int _pendIndex = 0;
+  int _insIndex = 0;
+  bool _isGeneratingPdf = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.pendHistory.isEmpty && widget.insHistory.isNotEmpty) {
+      _activeTab = 1;
+    }
+  }
+
+  Future<void> _downloadPendidikanPdf(TunjanganPendidikanItem item) async {
+    setState(() => _isGeneratingPdf = true);
+    try {
+      final profile = await widget.profileFuture;
+      final doc = pw.Document();
+      doc.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4.landscape,
+          margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          build: (context) => _buildPendidikanPdfContent(
+            item: item,
+            profile: profile,
+          ),
+        ),
+      );
+      final bytes = await doc.save();
+      final fileLabel = item.bulanLabel.replaceAll(' ', '_');
+      await Printing.sharePdf(
+        bytes: bytes,
+        filename: 'TUNJANGAN_PENDIDIKAN_$fileLabel.pdf',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal membuat PDF Tunjangan: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isGeneratingPdf = false);
+    }
+  }
+
+  Future<void> _downloadInsentifPdf(InsentifItem item) async {
+    setState(() => _isGeneratingPdf = true);
+    try {
+      final profile = await widget.profileFuture;
+      final slip = item.slip ??
+          InsentifSlipDetail(
+            bulanLabel: item.periode.toUpperCase(),
+            nik: profile['nik'] ?? '-',
+            nama: profile['nama'] ?? '-',
+            golongan: profile['golongan'] ?? '-',
+            unitKerja: profile['unitKerja'] ?? '-',
+            jabatan: profile['jabatan'] ?? '-',
+          );
+      final doc = pw.Document();
+      doc.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4.landscape,
+          margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          build: (context) => _buildInsentifPdfContent(slip),
+        ),
+      );
+      final bytes = await doc.save();
+      final fileLabel =
+          (item.slip?.bulanLabel ?? item.periode).replaceAll(' ', '_');
+      await Printing.sharePdf(
+        bytes: bytes,
+        filename: 'INSENTIF_$fileLabel.pdf',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal membuat PDF Insentif: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isGeneratingPdf = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pendList = widget.pendHistory;
+    final insList = widget.insHistory;
+
+    return FeatureScaffold(
+      title: 'Periode Sebelumnya',
+      subtitle: 'Tunjangan pendidikan & insentif periode lalu',
+      icon: Icons.history_rounded,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GlassSegmentedTabBar<int>(
+                    items: const [
+                      (
+                        value: 0,
+                        label: 'Tunjangan Pendidikan',
+                        icon: Icons.school_rounded,
+                      ),
+                      (
+                        value: 1,
+                        label: 'Insentif Pekerjaan',
+                        icon: Icons.stars_rounded,
+                      ),
+                    ],
+                    selectedValue: _activeTab,
+                    activeColor: _activeTab == 0
+                        ? const Color(0xFF16A085)
+                        : const Color(0xFF8E44AD),
+                    onSelected: (val) => setState(() => _activeTab = val),
+                  ),
+                  const SizedBox(height: 18),
+                  if (_activeTab == 0) ...[
+                    if (pendList.isEmpty)
+                      const EmptyState(
+                        icon: Icons.school_outlined,
+                        message:
+                            'Belum ada data tunjangan pendidikan periode sebelumnya',
+                      )
+                    else ...[
+                      const Padding(
+                        padding: EdgeInsets.only(left: 4, bottom: 8),
+                        child: GlassSectionLabel('PILIH PERIODE'),
+                      ),
+                      PeriodSelectorStrip(
+                        labels: [for (final e in pendList) e.bulanLabel],
+                        selectedIndex:
+                            _pendIndex.clamp(0, pendList.length - 1),
+                        accentColor: const Color(0xFF16A085),
+                        onSelected: (idx) => setState(() => _pendIndex = idx),
+                      ),
+                      const SizedBox(height: 18),
+                      _PendidikanDetailBlock(
+                        item: pendList[_pendIndex.clamp(0, pendList.length - 1)],
+                        onDownloadPdf: _downloadPendidikanPdf,
+                      ),
+                      const SizedBox(height: 22),
+                      GlassPrimaryButton(
+                        label: _isGeneratingPdf
+                            ? 'Menyiapkan PDF...'
+                            : 'Cek Detail',
+                        icon: Icons.description_outlined,
+                        isLoading: _isGeneratingPdf,
+                        onPressed: () => _downloadPendidikanPdf(
+                          pendList[_pendIndex.clamp(0, pendList.length - 1)],
+                        ),
+                      ),
+                    ],
+                  ] else ...[
+                    if (insList.isEmpty)
+                      const EmptyState(
+                        icon: Icons.stars_outlined,
+                        message:
+                            'Belum ada data insentif pekerjaan periode sebelumnya',
+                      )
+                    else ...[
+                      const Padding(
+                        padding: EdgeInsets.only(left: 4, bottom: 8),
+                        child: GlassSectionLabel('PILIH PERIODE'),
+                      ),
+                      PeriodSelectorStrip(
+                        labels: [for (final e in insList) e.periode],
+                        selectedIndex: _insIndex.clamp(0, insList.length - 1),
+                        accentColor: const Color(0xFF8E44AD),
+                        onSelected: (idx) => setState(() => _insIndex = idx),
+                      ),
+                      const SizedBox(height: 18),
+                      _InsentifDetailBlock(
+                        item: insList[_insIndex.clamp(0, insList.length - 1)],
+                        onDownloadPdf: _downloadInsentifPdf,
+                      ),
+                      const SizedBox(height: 22),
+                      GlassPrimaryButton(
+                        label: _isGeneratingPdf
+                            ? 'Menyiapkan PDF...'
+                            : 'Cek Detail',
+                        icon: Icons.description_outlined,
+                        isLoading: _isGeneratingPdf,
+                        onPressed: () => _downloadInsentifPdf(
+                          insList[_insIndex.clamp(0, insList.length - 1)],
+                        ),
+                      ),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

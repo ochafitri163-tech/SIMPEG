@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../models/user_role.dart';
 import '../../services/api_service.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 import 'sk_sanksi_screen.dart';
 
 class _PrestasiRow {
@@ -123,6 +125,7 @@ class _PrestasiSanksiScreenState extends State<PrestasiSanksiScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return FeatureScaffold(
       title: 'Prestasi & Sanksi',
       subtitle: 'Riwayat penghargaan dan catatan disiplin',
@@ -130,30 +133,27 @@ class _PrestasiSanksiScreenState extends State<PrestasiSanksiScreen> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _SegmentButton(
-                    label: 'Prestasi',
-                    selected: _tab == 0,
-                    onTap: () => setState(() => _tab = 0),
-                  ),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+            child: GlassSegmentedTabBar<int>(
+              items: const [
+                (
+                  value: 0,
+                  label: 'Prestasi',
+                  icon: Icons.emoji_events_rounded,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _SegmentButton(
-                    label: 'Sanksi',
-                    selected: _tab == 1,
-                    onTap: () => setState(() => _tab = 1),
-                  ),
+                (
+                  value: 1,
+                  label: 'Sanksi',
+                  icon: Icons.warning_amber_rounded,
                 ),
               ],
+              selectedValue: _tab,
+              onSelected: (value) => setState(() => _tab = value),
             ),
           ),
           if (_tab == 1)
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
               child: SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
@@ -166,17 +166,28 @@ class _PrestasiSanksiScreenState extends State<PrestasiSanksiScreen> {
                   icon: const Icon(Icons.gavel_rounded, size: 17),
                   label: const Text(
                     'Lihat SK Sanksi & dokumen pendukung',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style:
                         TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: FeatureScaffold.navy,
+                    foregroundColor: isDark
+                        ? const Color(0xFF93C5FD)
+                        : FeatureScaffold.navy,
+                    backgroundColor: isDark
+                        ? Colors.white.withValues(alpha: 0.06)
+                        : Colors.white.withValues(alpha: 0.65),
                     side: BorderSide(
-                      color: FeatureScaffold.navy.withValues(alpha: 0.35),
+                      color: (isDark
+                              ? const Color(0xFF93C5FD)
+                              : FeatureScaffold.navy)
+                          .withValues(alpha: 0.35),
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 11),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                 ),
@@ -200,11 +211,17 @@ class _PrestasiSanksiScreenState extends State<PrestasiSanksiScreen> {
         if (snapshot.hasError) {
           return Center(
             child: Padding(
-              padding: const EdgeInsets.all(40),
-              child: Text(
-                'Gagal memuat data prestasi: ${snapshot.error}',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey[600], fontSize: 13),
+              padding: const EdgeInsets.all(24),
+              child: GlassSurface(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  'Gagal memuat data prestasi: ${snapshot.error}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.textSecondary(context),
+                    fontSize: 13,
+                  ),
+                ),
               ),
             ),
           );
@@ -215,6 +232,7 @@ class _PrestasiSanksiScreenState extends State<PrestasiSanksiScreen> {
           return RefreshIndicator(
             onRefresh: _refreshPrestasi,
             child: ListView(
+              padding: const EdgeInsets.all(20),
               children: const [
                 EmptyState(
                   message: 'Belum ada catatan prestasi/penghargaan',
@@ -240,20 +258,32 @@ class _PrestasiSanksiScreenState extends State<PrestasiSanksiScreen> {
                     children: [
                       Row(
                         children: [
+                          const GlassIconBox(
+                            icon: Icons.emoji_events_rounded,
+                            color: Color(0xFFD97706),
+                            size: 40,
+                            iconSize: 20,
+                            borderRadius: 12,
+                          ),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               item.judul,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: FeatureScaffold.navy,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary(context),
                               ),
                             ),
                           ),
-                          if (item.tingkat != null)
+                          if (item.tingkat != null) ...[
+                            const SizedBox(width: 8),
                             StatusBadge.auto(item.tingkat!),
+                          ],
                         ],
                       ),
+                      const SizedBox(height: 12),
+                      Divider(height: 1, color: AppColors.divider(context)),
                       const SizedBox(height: 10),
                       InfoRow(label: 'Tanggal', value: item.tanggal),
                       if (item.keterangan != null &&
@@ -261,8 +291,11 @@ class _PrestasiSanksiScreenState extends State<PrestasiSanksiScreen> {
                         const SizedBox(height: 6),
                         Text(
                           item.keterangan!,
-                          style: const TextStyle(
-                              fontSize: 12.5, color: Color(0xFF7F8C8D)),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: AppColors.textSecondary(context),
+                          ),
                         ),
                       ],
                     ],
@@ -286,11 +319,17 @@ class _PrestasiSanksiScreenState extends State<PrestasiSanksiScreen> {
         if (snapshot.hasError) {
           return Center(
             child: Padding(
-              padding: const EdgeInsets.all(40),
-              child: Text(
-                'Gagal memuat data sanksi: ${snapshot.error}',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey[600], fontSize: 13),
+              padding: const EdgeInsets.all(24),
+              child: GlassSurface(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  'Gagal memuat data sanksi: ${snapshot.error}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.textSecondary(context),
+                    fontSize: 13,
+                  ),
+                ),
               ),
             ),
           );
@@ -301,6 +340,7 @@ class _PrestasiSanksiScreenState extends State<PrestasiSanksiScreen> {
           return RefreshIndicator(
             onRefresh: _refreshSanksi,
             child: ListView(
+              padding: const EdgeInsets.all(20),
               children: const [
                 EmptyState(
                   message: 'Alhamdulillah, tidak ada catatan sanksi',
@@ -326,26 +366,40 @@ class _PrestasiSanksiScreenState extends State<PrestasiSanksiScreen> {
                     children: [
                       Row(
                         children: [
+                          const GlassIconBox(
+                            icon: Icons.warning_amber_rounded,
+                            color: Color(0xFFDC2626),
+                            size: 40,
+                            iconSize: 20,
+                            borderRadius: 12,
+                          ),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               item.jenisSanksi,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: FeatureScaffold.navy,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary(context),
                               ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           StatusBadge.auto(item.tingkat),
                         ],
                       ),
+                      const SizedBox(height: 12),
+                      Divider(height: 1, color: AppColors.divider(context)),
                       const SizedBox(height: 10),
                       InfoRow(label: 'Tanggal', value: item.tanggal),
                       const SizedBox(height: 6),
                       Text(
                         item.keterangan,
-                        style: const TextStyle(
-                            fontSize: 12.5, color: Color(0xFF7F8C8D)),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.4,
+                          color: AppColors.textSecondary(context),
+                        ),
                       ),
                     ],
                   ),
@@ -355,54 +409,6 @@ class _PrestasiSanksiScreenState extends State<PrestasiSanksiScreen> {
           ),
         );
       },
-    );
-  }
-}
-
-class _SegmentButton extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _SegmentButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? FeatureScaffold.navy : Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 11),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border:
-                selected ? null : Border.all(color: const Color(0xFFEDF1F5)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: selected ? Colors.white : const Color(0xFF7F8C8D),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

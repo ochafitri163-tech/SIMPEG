@@ -9,6 +9,10 @@ import '../../services/api_service.dart';
 import '../../models/pegawai_data.dart';
 import '../../models/user_role.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/period_helper.dart';
+import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
+import '../../widgets/previous_period_widgets.dart';
 
 String formatRupiah(int value) {
   final str = value.toString();
@@ -37,7 +41,7 @@ Future<List<PayrollItem>> _fetchPayroll(AppUser user) async {
     final dynamic historyData = res['data']['history'] ?? (res['data']['payroll'] != null ? [res['data']['payroll']] : []);
     final List rows = historyData is List ? historyData : [];
 
-    return rows.map((row) {
+    final items = rows.map((row) {
       final slip = PayrollSlipDetail(
         bulanLabel: (row['periode'] as String? ?? '').toUpperCase(),
         nik: user.nik,
@@ -95,6 +99,12 @@ Future<List<PayrollItem>> _fetchPayroll(AppUser user) async {
         slip: slip,
       );
     }).toList();
+
+    return sortByPeriodDesc(
+      items,
+      labelOf: (e) => e.periode,
+      dedupeByPeriod: true,
+    );
   } catch (e) {
     debugPrint('Error fetch payroll: $e');
     return [];
@@ -115,9 +125,8 @@ class PayrollScreen extends StatefulWidget {
 
 class _PayrollScreenState extends State<PayrollScreen> {
   static const Color navy = Color(0xFF0D2C6E);
-  static const Color greenStart = Color(0xFF35A76B);
-  static const Color greenEnd = Color(0xFF1F7A4A);
-  static const Color totalBg = Color(0xFFDCEBFB);
+  static const Color greenStart = Color(0xFF22A06B);
+  static const Color greenEnd = Color(0xFF0E744B);
 
   bool _isGenerating = false;
   late Future<List<PayrollItem>> _payrollFuture;
@@ -135,209 +144,113 @@ class _PayrollScreenState extends State<PayrollScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF10151C) : const Color(0xFFF3F6F9),
-      body: Column(
-        children: [
-          _buildHeader(context),
-          Expanded(
-            child: FutureBuilder<List<PayrollItem>>(
-              future: _payrollFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(40),
-                      child: Text(
-                        'Gagal memuat data gaji: ${snapshot.error}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.textSecondary(context), fontSize: 13),
-                      ),
+    return FeatureScaffold(
+      title: 'Payroll',
+      subtitle: 'Rincian gaji bulanan & slip resmi',
+      icon: Icons.receipt_long_rounded,
+      child: FutureBuilder<List<PayrollItem>>(
+        future: _payrollFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat data gaji: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
                     ),
-                  );
-                }
-
-                final payrollList = snapshot.data ?? [];
-                final PayrollItem? terbaru =
-                    payrollList.isNotEmpty ? payrollList.first : null;
-                final riwayat = payrollList.length > 1
-                    ? payrollList.sublist(1)
-                    : <PayrollItem>[];
-
-                if (terbaru == null) {
-                  return RefreshIndicator(
-                    onRefresh: _refresh,
-                    child: ListView(
-                      children: [
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(40),
-                            child: Text(
-                              'Belum ada data gaji',
-                              style: TextStyle(color: AppColors.textSecondary(context), fontSize: 13),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-                    children: [
-                      _buildHeroCard(terbaru),
-                      const SizedBox(height: 22),
-                      _buildSectionLabel('RINCIAN'),
-                      const SizedBox(height: 10),
-                      _buildRincianCard(terbaru),
-                      const SizedBox(height: 22),
-                      _buildSectionLabel('RIWAYAT PER BULAN'),
-                      const SizedBox(height: 10),
-                      _buildRiwayatCard(riwayat),
-                      const SizedBox(height: 24),
-                      _buildCekDetailButton(terbaru),
-                    ],
                   ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------
-  // Header navy dengan tombol kembali & judul "Payroll".
-  // ---------------------------------------------------------------------
-  Widget _buildHeader(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.only(
-        bottomLeft: Radius.circular(28),
-        bottomRight: Radius.circular(28),
-      ),
-      child: Container(
-        width: double.infinity,
-        color: navy,
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Positioned(
-              right: -40,
-              top: -30,
-              child: Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withOpacity(0.06),
                 ),
               ),
-            ),
-            Padding(
-              padding: EdgeInsets.only(
-                top: MediaQuery.of(context).padding.top + 14,
-                left: 16,
-                right: 16,
-                bottom: 20,
-              ),
-              child: Row(
-                children: [
-                  InkWell(
-                    onTap: () => Navigator.pop(context),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.14),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.chevron_left_rounded,
-                          color: Colors.white, size: 22),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Payroll',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                    ),
+            );
+          }
+
+          final payrollList = snapshot.data ?? [];
+          final PayrollItem? terbaru =
+              payrollList.isNotEmpty ? payrollList.first : null;
+          final riwayat =
+              payrollList.length > 1 ? payrollList.sublist(1) : <PayrollItem>[];
+
+          if (terbaru == null) {
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: const [
+                  EmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    message: 'Belum ada data gaji',
                   ),
                 ],
               ),
+            );
+          }
+
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeroCard(terbaru),
+                        const SizedBox(height: 22),
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: GlassSectionLabel('RINCIAN'),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildRincianCard(terbaru),
+                        const SizedBox(height: 24),
+                        _buildCekDetailButton(terbaru),
+                        const SizedBox(height: 12),
+                        PreviousPeriodButton(
+                          label: 'Lihat Periode Sebelumnya',
+                          accentColor: greenEnd,
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => _PayrollPreviousScreen(
+                                  riwayat: riwayat,
+                                  buildHeroCard: _buildHeroCard,
+                                  buildRincianCard: _buildRincianCard,
+                                  onDownloadPdf: _downloadPayrollPdf,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
   Widget _buildHeroCard(PayrollItem item) {
     final total = item.slip?.jumlahDiterima ?? item.gajiBersih;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [greenStart, greenEnd],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: greenEnd.withOpacity(0.35),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Text(
-            'Gaji Bersih · ${item.periode}',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            formatRupiah(total),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionLabel(String label) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textSecondary(context),
-          letterSpacing: 0.6,
-        ),
-      ),
+    return GlassHeroBanner(
+      label: 'Gaji Bersih · ${item.periode}',
+      amountText: formatRupiah(total),
+      startColor: greenStart,
+      endColor: greenEnd,
     );
   }
 
@@ -345,7 +258,8 @@ class _PayrollScreenState extends State<PayrollScreen> {
     final slip = item.slip;
 
     if (slip == null) {
-      return _WhiteCard(
+      return InfoCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Column(
           children: [
             _plainRow('Gaji pokok', formatRupiah(item.gajiPokok)),
@@ -358,7 +272,11 @@ class _PayrollScreenState extends State<PayrollScreen> {
             _plainRow('Jumlah Potongan', '- ${formatRupiah(item.potongan)}',
                 bold: true),
             const SizedBox(height: 8),
-            _highlightRow('Pendapatan', formatRupiah(item.gajiBersih)),
+            GlassHighlightRow(
+              label: 'Pendapatan',
+              value: formatRupiah(item.gajiBersih),
+              accentColor: const Color(0xFF0284C7),
+            ),
           ],
         ),
       );
@@ -367,7 +285,8 @@ class _PayrollScreenState extends State<PayrollScreen> {
     final pendapatanLines = slip.pendapatanLines;
     final potonganLines = slip.potonganLines;
 
-    return _WhiteCard(
+    return InfoCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Column(
         children: [
           for (int i = 0; i < pendapatanLines.length; i++) ...[
@@ -393,143 +312,50 @@ class _PayrollScreenState extends State<PayrollScreen> {
             bold: true,
           ),
           const SizedBox(height: 8),
-          _highlightRow('Pendapatan', formatRupiah(slip.jumlahDiterima)),
+          GlassHighlightRow(
+            label: 'Pendapatan',
+            value: formatRupiah(slip.jumlahDiterima),
+            accentColor: const Color(0xFF0284C7),
+          ),
         ],
       ),
     );
   }
 
   Widget _plainRow(String label, String value, {bool bold = false}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13.5,
-                color: AppColors.textPrimary(context),
-                fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: GlassTrailingRow(
+        gap: 12,
+        leading: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13.5,
+            color: AppColors.textPrimary(context),
+            fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
           ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: bold ? navy : AppColors.textPrimary(context),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _highlightRow(String label, String value) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: totalBg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.bold,
-              color: navy,
-            ),
-          ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.bold,
-              color: navy,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRiwayatCard(List<PayrollItem> riwayat) {
-    if (riwayat.isEmpty) {
-      return _WhiteCard(
-        child: Text(
-          'Belum ada riwayat gaji bulan sebelumnya',
-          style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary(context)),
         ),
-      );
-    }
-    return _WhiteCard(
-      child: Column(
-        children: [
-          for (int i = 0; i < riwayat.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: AppColors.divider(context)),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    riwayat[i].periode,
-                    style: TextStyle(
-                        fontSize: 13.5, color: AppColors.textPrimary(context)),
-                  ),
-                  Text(
-                    formatRupiah(riwayat[i].gajiBersih),
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
+        trailing: Text(
+          value,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: bold
+                ? (isDark ? const Color(0xFF93C5FD) : navy)
+                : AppColors.textPrimary(context),
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildCekDetailButton(PayrollItem item) {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: ElevatedButton.icon(
-        onPressed: _isGenerating ? null : () => _downloadPayrollPdf(item),
-        icon: _isGenerating
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
-                  color: Colors.white,
-                ),
-              )
-            : const Icon(Icons.description_outlined, size: 19),
-        label: Text(
-          _isGenerating ? 'Menyiapkan PDF...' : 'Cek Detail',
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: navy,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
+    return GlassPrimaryButton(
+      label: _isGenerating ? 'Menyiapkan PDF...' : 'Cek Detail',
+      icon: Icons.description_outlined,
+      isLoading: _isGenerating,
+      onPressed: () => _downloadPayrollPdf(item),
     );
   }
 
@@ -809,29 +635,104 @@ class _PayrollScreenState extends State<PayrollScreen> {
   }
 }
 
+class _PayrollPreviousScreen extends StatefulWidget {
+  final List<PayrollItem> riwayat;
+  final Widget Function(PayrollItem item) buildHeroCard;
+  final Widget Function(PayrollItem item) buildRincianCard;
+  final Future<void> Function(PayrollItem item) onDownloadPdf;
 
-class _WhiteCard extends StatelessWidget {
-  final Widget child;
+  const _PayrollPreviousScreen({
+    required this.riwayat,
+    required this.buildHeroCard,
+    required this.buildRincianCard,
+    required this.onDownloadPdf,
+  });
 
-  const _WhiteCard({required this.child});
+  @override
+  State<_PayrollPreviousScreen> createState() => _PayrollPreviousScreenState();
+}
+
+class _PayrollPreviousScreenState extends State<_PayrollPreviousScreen> {
+  static const Color greenEnd = Color(0xFF0E744B);
+
+  int _selectedIndex = 0;
+  bool _isGenerating = false;
+
+  Future<void> _handleDownload(PayrollItem item) async {
+    setState(() => _isGenerating = true);
+    try {
+      await widget.onDownloadPdf(item);
+    } finally {
+      if (mounted) setState(() => _isGenerating = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: child,
+    final list = widget.riwayat;
+    return FeatureScaffold(
+      title: 'Payroll Periode Sebelumnya',
+      subtitle: 'Tinjau rincian slip gaji periode lalu',
+      icon: Icons.history_rounded,
+      child: list.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.all(20),
+              child: EmptyState(
+                icon: Icons.receipt_long_outlined,
+                message: 'Belum ada data gaji bulan sebelumnya',
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Builder(
+                      builder: (context) {
+                        final selected =
+                            list[_selectedIndex.clamp(0, list.length - 1)];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(left: 4, bottom: 8),
+                              child: GlassSectionLabel('PILIH PERIODE'),
+                            ),
+                            PeriodSelectorStrip(
+                              labels: [for (final e in list) e.periode],
+                              selectedIndex:
+                                  _selectedIndex.clamp(0, list.length - 1),
+                              accentColor: greenEnd,
+                              onSelected: (idx) =>
+                                  setState(() => _selectedIndex = idx),
+                            ),
+                            const SizedBox(height: 18),
+                            widget.buildHeroCard(selected),
+                            const SizedBox(height: 22),
+                            const Padding(
+                              padding: EdgeInsets.only(left: 4),
+                              child: GlassSectionLabel('RINCIAN'),
+                            ),
+                            const SizedBox(height: 10),
+                            widget.buildRincianCard(selected),
+                            const SizedBox(height: 24),
+                            GlassPrimaryButton(
+                              label: _isGenerating
+                                  ? 'Menyiapkan PDF...'
+                                  : 'Cek Detail',
+                              icon: Icons.description_outlined,
+                              isLoading: _isGenerating,
+                              onPressed: () => _handleDownload(selected),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

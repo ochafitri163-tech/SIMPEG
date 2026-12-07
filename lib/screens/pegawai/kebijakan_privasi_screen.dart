@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 
-/// Halaman Kebijakan Privasi — konten nyata (bukan snackbar "coming
-/// soon"), menjelaskan data apa saja yang dikumpulkan aplikasi & untuk
-/// apa, sesuai fitur yang benar-benar ada di SIMPEG Mobile.
+/// Halaman Kebijakan Privasi — konten nyata menjelaskan data apa saja yang
+/// dikumpulkan aplikasi & penggunaannya.
 class KebijakanPrivasiScreen extends StatelessWidget {
   const KebijakanPrivasiScreen({super.key});
 
@@ -53,37 +54,65 @@ class KebijakanPrivasiScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          for (final section in _sections) ...[
-            InfoCard(
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    section.$1,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: FeatureScaffold.navy,
+                  for (final section in _sections) ...[
+                    InfoCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const GlassIconBox(
+                                icon: Icons.verified_user_outlined,
+                                color: FeatureScaffold.accent,
+                                size: 30,
+                                iconSize: 16,
+                                borderRadius: 9,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  section.$1,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary(context),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            section.$2,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.55,
+                              color: AppColors.textSecondary(context),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    section.$2,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      height: 1.5,
-                      color: Color(0xFF5B6B7B),
+                    const SizedBox(height: 14),
+                  ],
+                  const SizedBox(height: 4),
+                  Center(
+                    child: Text(
+                      'Terakhir diperbarui: Juli 2026',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary(context),
+                      ),
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 14),
-          ],
-          Center(
-            child: Text(
-              'Terakhir diperbarui: Juli 2026',
-              style: TextStyle(fontSize: 11.5, color: Colors.grey[400]),
             ),
           ),
         ],

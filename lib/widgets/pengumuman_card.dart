@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/pengaduan_model.dart' show formatTanggalJam;
@@ -132,42 +134,42 @@ Future<void> _bukaGambarPenuh(BuildContext context, String url) {
   );
 }
 
-/// Modal/pop-up detail pengumuman: topbar solid, badge PENTING, kartu info
-/// (tanggal publikasi, pembuat, kedaluwarsa), kartu isi pengumuman,
-/// lampiran (bila ada), dan tombol Tutup. Membuka detail sekaligus
-/// menandai pengumuman sebagai sudah dibaca.
-/// Modal/pop-up detail pengumuman: topbar solid, gambar rounded (bila ada),
-/// badge PENTING, kartu info mini (tanggal publikasi, pembuat, kedaluwarsa),
-/// kartu isi pengumuman, lampiran (bila ada), dan tombol Tutup. Membuka
-/// detail sekaligus menandai pengumuman sebagai sudah dibaca.
+/// Modal/pop-up detail pengumuman bergaya frosted glassmorphism:
+/// lembaran kaca transparan dengan handle geser, badge PENTING/INFO,
+/// chip tanggal frosted, tombol tutup, kartu baca kaca, serta lampiran.
+/// Membuka detail sekaligus menandai pengumuman sebagai sudah dibaca.
 Future<void> showPengumumanDetail(BuildContext context, Pengumuman p) async {
   // Berlaku untuk seluruh role karena semua dashboard memakai fungsi bersama ini.
   PengumumanService.tandaiDibaca(p.id).catchError((_) {});
 
   final bool isDark = Theme.of(context).brightness == Brightness.dark;
   final bool adaGambar = _lampiranAdalahGambar(p);
+  final bool penting = p.isPenting;
   final String isiTampil = p.isi.trim().isNotEmpty ? p.isi : p.ringkasan;
 
-  final Color surface = isDark ? const Color(0xFF172033) : Colors.white;
-  final Color textColor = isDark ? Colors.white : const Color(0xFF171A21);
+  final Color textColor = isDark ? Colors.white : const Color(0xFF0F172A);
   final Color subColor =
-      isDark ? const Color(0xFFB3BBC8) : const Color(0xFF7B818C);
-  final Color dividerColor =
-      isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE9EBEF);
-  final Color chipColor =
-      isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFEDF8FC);
+      isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+  final Color bodyTextColor =
+      isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+  final Color glassFill = isDark
+      ? Colors.white.withValues(alpha: 0.07)
+      : Colors.white.withValues(alpha: 0.62);
+  final Color glassBorder = isDark
+      ? Colors.white.withValues(alpha: 0.13)
+      : Colors.white.withValues(alpha: 0.90);
+  const double sheetRadius = 28;
 
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: false,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.48),
+    barrierColor: const Color(0xFF061124).withValues(alpha: 0.44),
     builder: (sheetContext) {
       return DraggableScrollableSheet(
-        // Saat dibuka hanya tampil sekitar setengah layar seperti referensi.
         initialChildSize: 0.62,
-        minChildSize: 0.48,
+        minChildSize: 0.45,
         maxChildSize: 0.94,
         expand: false,
         snap: true,
@@ -175,246 +177,466 @@ Future<void> showPengumumanDetail(BuildContext context, Pengumuman p) async {
         builder: (context, scrollController) {
           return Container(
             decoration: BoxDecoration(
-              color: surface,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(30),
+                top: Radius.circular(sheetRadius),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: 24,
-                  offset: const Offset(0, -8),
+                  color: Colors.black.withValues(alpha: isDark ? 0.44 : 0.16),
+                  blurRadius: 30,
+                  offset: const Offset(0, -10),
+                ),
+                BoxShadow(
+                  color: (penting ? const Color(0xFFDC2626) : _navy)
+                      .withValues(alpha: 0.10),
+                  blurRadius: 18,
+                  offset: const Offset(0, -4),
                 ),
               ],
             ),
-            clipBehavior: Clip.antiAlias,
-            child: CustomScrollView(
-              controller: scrollController,
-              physics: const ClampingScrollPhysics(),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Center(
-                    child: Container(
-                      width: 42,
-                      height: 5,
-                      margin: const EdgeInsets.only(top: 12, bottom: 18),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.22)
-                            : const Color(0xFFD8DADF),
-                        borderRadius: BorderRadius.circular(999),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(sheetRadius),
+              ),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                child: CustomPaint(
+                  foregroundPainter: _FrostedGlassEdgePainter(
+                    radius: sheetRadius,
+                    isDark: isDark,
+                    topCornersOnly: true,
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(sheetRadius),
+                      ),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: isDark
+                            ? [
+                                const Color(0xFF162033).withValues(alpha: 0.86),
+                                const Color(0xFF0F172A).withValues(alpha: 0.80),
+                              ]
+                            : [
+                                Colors.white.withValues(alpha: 0.86),
+                                const Color(0xFFF0F9FF).withValues(alpha: 0.76),
+                                Colors.white.withValues(alpha: 0.84),
+                              ],
                       ),
                     ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    24,
-                    0,
-                    24,
-                    24 + MediaQuery.paddingOf(sheetContext).bottom,
-                  ),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate.fixed([
-                      if (adaGambar) ...[
-                        Hero(
-                          tag: 'pengumuman-image-${p.id}',
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              onTap: () => _bukaGambarPenuh(
-                                context,
-                                p.lampiranUrl!,
-                              ),
-                              borderRadius: BorderRadius.circular(22),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(22),
-                                child: AspectRatio(
-                                  aspectRatio: 16 / 10,
-                                  child: Image.network(
-                                    p.lampiranUrl!,
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                    loadingBuilder: (context, child, progress) {
-                                      if (progress == null) return child;
-                                      return ColoredBox(
-                                        color: chipColor,
-                                        child: const Center(
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.2,
-                                            color: _accent,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    errorBuilder: (context, error, stack) {
-                                      return ColoredBox(
-                                        color: chipColor,
-                                        child: const Center(
-                                          child: Icon(
-                                            Icons.broken_image_outlined,
-                                            color: _accent,
-                                            size: 42,
-                                          ),
-                                        ),
-                                      );
-                                    },
+                    child: CustomScrollView(
+                      controller: scrollController,
+                      physics: const ClampingScrollPhysics(),
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Center(
+                                child: Container(
+                                  width: 40,
+                                  height: 4.5,
+                                  margin:
+                                      const EdgeInsets.only(top: 10, bottom: 14),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.24)
+                                        : const Color(0xFF94A3B8)
+                                            .withValues(alpha: 0.45),
+                                    borderRadius: BorderRadius.circular(999),
                                   ),
                                 ),
                               ),
-                            ),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(20, 0, 20, 14),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: Wrap(
+                                        spacing: 8,
+                                        runSpacing: 6,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          _StatusChipBadge(
+                                            penting: penting,
+                                            isDark: isDark,
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: isDark
+                                                  ? Colors.white
+                                                      .withValues(alpha: 0.08)
+                                                  : const Color(0xFFE0F2FE)
+                                                      .withValues(alpha: 0.70),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              border: Border.all(
+                                                color: isDark
+                                                    ? Colors.white
+                                                        .withValues(alpha: 0.14)
+                                                    : const Color(0xFFBAE6FD)
+                                                        .withValues(alpha: 0.85),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.calendar_today_rounded,
+                                                  color: isDark
+                                                      ? const Color(0xFF38BDF8)
+                                                      : const Color(0xFF0284C7),
+                                                  size: 13,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Flexible(
+                                                  child: Text(
+                                                    formatTanggalJam(
+                                                        p.tanggalTayang),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      color: isDark
+                                                          ? const Color(
+                                                              0xFF7DD3FC)
+                                                          : const Color(
+                                                              0xFF0369A1),
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    _TapScale(
+                                      onTap: () =>
+                                          Navigator.of(sheetContext).pop(),
+                                      child: Container(
+                                        width: 32,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                          color: glassFill,
+                                          shape: BoxShape.circle,
+                                          border:
+                                              Border.all(color: glassBorder),
+                                          boxShadow: isDark
+                                              ? null
+                                              : [
+                                                  BoxShadow(
+                                                    color: _navy.withValues(
+                                                        alpha: 0.06),
+                                                    blurRadius: 8,
+                                                    offset: const Offset(0, 2),
+                                                  ),
+                                                ],
+                                        ),
+                                        child: Icon(
+                                          Icons.close_rounded,
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF334155),
+                                          size: 17,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 24),
-                      ],
-
-                      // Informasi ringkas tanpa label "Dipublikasikan",
-                      // "Pembuat", atau "Berlaku s/d".
-                      Wrap(
-                        spacing: 16,
-                        runSpacing: 10,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 9,
-                            ),
-                            decoration: BoxDecoration(
-                              color: chipColor,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.calendar_today_rounded,
-                                  color: _accent,
-                                  size: 17,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  formatTanggalJam(p.tanggalTayang),
-                                  style: const TextStyle(
-                                    color: _accent,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            0,
+                            20,
+                            24 + MediaQuery.paddingOf(sheetContext).bottom,
                           ),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 210),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.person_outline_rounded,
-                                  color: subColor,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 7),
-                                Flexible(
-                                  child: Text(
-                                    p.pembuat,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: subColor,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w400,
+                          sliver: SliverList(
+                            delegate: SliverChildListDelegate.fixed([
+                              if (adaGambar) ...[
+                                Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color: glassBorder,
+                                      width: 1.2,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                            alpha: isDark ? 0.30 : 0.10),
+                                        blurRadius: 16,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Hero(
+                                    tag: 'pengumuman-image-${p.id}',
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        onTap: () => _bukaGambarPenuh(
+                                          context,
+                                          p.lampiranUrlLengkap ??
+                                              p.lampiranUrl!,
+                                        ),
+                                        borderRadius: BorderRadius.circular(17),
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(17),
+                                          child: AspectRatio(
+                                            aspectRatio: 16 / 10,
+                                            child: Image.network(
+                                              p.lampiranUrlLengkap ??
+                                                  p.lampiranUrl!,
+                                              width: double.infinity,
+                                              fit: BoxFit.cover,
+                                              loadingBuilder:
+                                                  (context, child, progress) {
+                                                if (progress == null) {
+                                                  return child;
+                                                }
+                                                return ColoredBox(
+                                                  color: glassFill,
+                                                  child: const Center(
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                      strokeWidth: 2.2,
+                                                      color: _accent,
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                              errorBuilder:
+                                                  (context, error, stack) {
+                                                return ColoredBox(
+                                                  color: glassFill,
+                                                  child: Center(
+                                                    child: Column(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        Icon(
+                                                          Icons.image_outlined,
+                                                          color: _accent
+                                                              .withValues(
+                                                                  alpha: 0.8),
+                                                          size: 40,
+                                                        ),
+                                                        const SizedBox(
+                                                            height: 6),
+                                                        Text(
+                                                          'Foto Lampiran',
+                                                          style: TextStyle(
+                                                            fontSize: 12,
+                                                            color: _accent
+                                                                .withValues(
+                                                                    alpha: 0.8),
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
+                                const SizedBox(height: 16),
                               ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 26),
 
-                      // Judul utama besar dan tebal seperti referensi.
-                      Text(
-                        p.judul,
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 30,
-                          height: 1.18,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.7,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Divider(height: 1, thickness: 1, color: dividerColor),
-                      const SizedBox(height: 28),
+                              // Judul Pengumuman
+                              Text(
+                                p.judul,
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: 21,
+                                  height: 1.25,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.4,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
 
-                      // Isi langsung ditampilkan tanpa heading "Isi Pengumuman".
-                      // Font normal/tipis agar nyaman dibaca.
-                      SelectableText(
-                        isiTampil,
-                        style: TextStyle(
-                          color: subColor,
-                          fontSize: 17,
-                          height: 1.72,
-                          fontWeight: FontWeight.w400,
-                          letterSpacing: 0.05,
-                        ),
-                      ),
-
-                      if (p.adaLampiran && !adaGambar) ...[
-                        const SizedBox(height: 28),
-                        Material(
-                          color: chipColor,
-                          borderRadius: BorderRadius.circular(14),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () async {
-                              final uri = Uri.tryParse(p.lampiranUrl!);
-                              if (uri != null && await canLaunchUrl(uri)) {
-                                await launchUrl(
-                                  uri,
-                                  mode: LaunchMode.externalApplication,
-                                );
-                              }
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Row(
+                              // Pembuat pengumuman
+                              Row(
                                 children: [
-                                  const Icon(
-                                    Icons.attach_file_rounded,
-                                    color: _accent,
+                                  Icon(
+                                    Icons.person_outline_rounded,
+                                    color: subColor,
+                                    size: 16,
                                   ),
-                                  const SizedBox(width: 12),
+                                  const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
-                                      p.lampiranNama ?? 'Buka lampiran',
-                                      maxLines: 2,
+                                      p.pembuat,
+                                      maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: textColor,
-                                        fontSize: 15,
+                                        color: subColor,
+                                        fontSize: 12.5,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ),
-                                  const Icon(
-                                    Icons.open_in_new_rounded,
-                                    color: _accent,
-                                    size: 20,
-                                  ),
                                 ],
                               ),
-                            ),
+
+                              const SizedBox(height: 14),
+                              Container(
+                                height: 1,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Colors.transparent,
+                                      isDark
+                                          ? Colors.white.withValues(alpha: 0.14)
+                                          : const Color(0xFF94A3B8)
+                                              .withValues(alpha: 0.28),
+                                      Colors.transparent,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+
+                              // Kartu baca frosted untuk isi pengumuman
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: glassFill,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: glassBorder),
+                                  boxShadow: isDark
+                                      ? null
+                                      : [
+                                          BoxShadow(
+                                            color:
+                                                _navy.withValues(alpha: 0.04),
+                                            blurRadius: 10,
+                                            offset: const Offset(0, 3),
+                                          ),
+                                        ],
+                                ),
+                                child: SelectableText(
+                                  isiTampil,
+                                  style: TextStyle(
+                                    color: bodyTextColor,
+                                    fontSize: 14.5,
+                                    height: 1.62,
+                                    fontWeight: FontWeight.w400,
+                                    letterSpacing: 0.05,
+                                  ),
+                                ),
+                              ),
+
+                              if (p.adaLampiran && !adaGambar) ...[
+                                const SizedBox(height: 14),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: glassFill,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: _accent.withValues(
+                                          alpha: isDark ? 0.35 : 0.26),
+                                    ),
+                                  ),
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(14),
+                                      onTap: () async {
+                                        final uri =
+                                            Uri.tryParse(p.lampiranUrl!);
+                                        if (uri != null &&
+                                            await canLaunchUrl(uri)) {
+                                          await launchUrl(
+                                            uri,
+                                            mode:
+                                                LaunchMode.externalApplication,
+                                          );
+                                        }
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 12,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 34,
+                                              height: 34,
+                                              decoration: BoxDecoration(
+                                                color: _accent.withValues(
+                                                    alpha:
+                                                        isDark ? 0.22 : 0.12),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(
+                                                Icons.attach_file_rounded,
+                                                color: _accent,
+                                                size: 18,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Text(
+                                                p.lampiranNama ??
+                                                    'Buka lampiran',
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: textColor,
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                            const Icon(
+                                              Icons.open_in_new_rounded,
+                                              color: _accent,
+                                              size: 18,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ]),
                           ),
                         ),
                       ],
-                      const SizedBox(height: 18),
-                    ]),
+                    ),
                   ),
                 ),
-              ],
+              ),
             ),
           );
         },
@@ -423,541 +645,58 @@ Future<void> showPengumumanDetail(BuildContext context, Pengumuman p) async {
   );
 }
 
-/// Pop-up "Info Terbaru" versi minimalis: hero-image mengambang lebih
-/// ringkas (150px) di atas body card, tombol tutup (X) melayang lebih
-/// kecil, badge PENTING/INFO + chip tanggal ringkas, judul kapital, dan
-/// dua tombol aksi: "Nanti" (ukuran tetap agar tidak overflow di layar
-/// sempit) & "Baca Detail" (fleksibel, buka detail lengkap). Dipakai untuk
-/// pop-up otomatis saat dashboard dibuka.
+/// Memeriksa dan menampilkan pop-up pengumuman aktif untuk role tertentu.
+/// Dipanggil di initState/postFrameCallback seluruh dashboard role.
+Future<void> periksaDanTampilkanPopupPengumuman(
+    BuildContext context, UserRole role) async {
+  try {
+    final list = await PengumumanService.tayangSekali(role);
+    if (!context.mounted || list.isEmpty) return;
+    await showPengumumanPopup(context, list.first);
+  } catch (_) {}
+}
+
+/// Pop-up "Pengumuman Terbaru" bergaya frosted glassmorphism: menggunakan
+/// `BackdropFilter` untuk membiaskan dashboard di belakang kartu, header kaca
+/// bergradasi navy/merah tanpa ornamen lingkaran generik, kotak ringkasan
+/// frosted, dan dua tombol aksi ("Nanti" kaca & "Baca Detail").
 Future<void> showPengumumanPopup(BuildContext context, Pengumuman p) async {
   // Tandai sudah dibaca, tetapi jangan sampai error mengganggu UI.
   PengumumanService.tandaiDibaca(p.id).catchError((_) {});
 
-  final bool isDark = Theme.of(context).brightness == Brightness.dark;
-  final bool adaGambar = _lampiranAdalahGambar(p);
-  final bool penting = p.isPenting;
-
-  final Color surface = isDark ? const Color(0xFF161F2E) : Colors.white;
-  final Color textColor = isDark ? Colors.white : const Color(0xFF0F172A);
-  final Color subColor =
-      isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-  final Color badgeColor =
-      penting ? const Color(0xFFEF4444) : const Color(0xFF0284C7);
-
-  await showGeneralDialog(
+  await showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Tutup pengumuman',
-    barrierColor: Colors.black.withValues(alpha: 0.60),
-    transitionDuration: const Duration(milliseconds: 320),
+    barrierColor: const Color(0xFF061124).withValues(alpha: 0.48),
+    transitionDuration: const Duration(milliseconds: 260),
     pageBuilder: (ctx, anim, secondaryAnim) {
       final Size screen = MediaQuery.of(ctx).size;
-      final double horizontalPad = screen.width < 360 ? 12.0 : 20.0;
-      final double popupWidth = (screen.width - (horizontalPad * 2)).clamp(280.0, 390.0);
+      final double horizontalPad = screen.width < 360 ? 14.0 : 20.0;
+      final double popupWidth =
+          (screen.width - (horizontalPad * 2)).clamp(280.0, 380.0);
 
       return Material(
         type: MaterialType.transparency,
         child: Center(
           child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(horizontal: horizontalPad, vertical: 24),
-            child: Container(
+            padding:
+                EdgeInsets.symmetric(horizontal: horizontalPad, vertical: 24),
+            child: _PengumumanPopupCard(
+              pengumuman: p,
               width: popupWidth,
-              decoration: BoxDecoration(
-                color: surface,
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : const Color(0xFFE2E8F0),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.16),
-                    blurRadius: 36,
-                    offset: const Offset(0, 16),
-                  ),
-                  BoxShadow(
-                    color: (penting ? const Color(0xFFEF4444) : _navy)
-                        .withValues(alpha: 0.12),
-                    blurRadius: 20,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // =======================================================
-                    // HEADER ELEGAN / HERO BANNER
-                    // =======================================================
-                    Stack(
-                      children: [
-                        Container(
-                          height: adaGambar ? 175 : 140,
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            gradient: adaGambar
-                                ? null
-                                : LinearGradient(
-                                    colors: penting
-                                        ? const [
-                                            Color(0xFF8B0000),
-                                            Color(0xFFDC2626),
-                                            Color(0xFFEF4444),
-                                          ]
-                                        : const [
-                                            Color(0xFF071938),
-                                            Color(0xFF0D2C6E),
-                                            Color(0xFF1E5BB0),
-                                          ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                            image: adaGambar
-                                ? DecorationImage(
-                                    image: NetworkImage(p.lampiranUrl!),
-                                    fit: BoxFit.cover,
-                                  )
-                                : null,
-                          ),
-                          child: Stack(
-                            children: [
-                              if (!adaGambar) ...[
-                                Positioned(
-                                  right: -25,
-                                  top: -25,
-                                  child: Container(
-                                    width: 120,
-                                    height: 120,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color:
-                                          Colors.white.withValues(alpha: 0.07),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  left: -35,
-                                  bottom: -35,
-                                  child: Container(
-                                    width: 110,
-                                    height: 110,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color:
-                                          Colors.white.withValues(alpha: 0.05),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              if (adaGambar)
-                                Positioned.fill(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: [
-                                          Colors.black.withValues(alpha: 0.35),
-                                          Colors.transparent,
-                                          Colors.black.withValues(alpha: 0.60),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              Center(
-                                child: _StaggerIn(
-                                  index: 0,
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 52,
-                                        height: 52,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: Colors.white
-                                              .withValues(alpha: 0.16),
-                                          border: Border.all(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.30),
-                                            width: 1.5,
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black
-                                                  .withValues(alpha: 0.18),
-                                              blurRadius: 12,
-                                              offset: const Offset(0, 4),
-                                            ),
-                                          ],
-                                        ),
-                                        child: Icon(
-                                          penting
-                                              ? Icons.campaign_rounded
-                                              : Icons
-                                                  .notifications_active_rounded,
-                                          color: Colors.white,
-                                          size: 27,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 4.5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.black
-                                              .withValues(alpha: 0.28),
-                                          borderRadius:
-                                              BorderRadius.circular(20),
-                                          border: Border.all(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.18),
-                                            width: 1,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          penting
-                                              ? 'PENGUMUMAN PENTING'
-                                              : 'PENGUMUMAN TERBARU',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 0.8,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // Tombol Close terintegrasi rapi
-                        Positioned(
-                          top: 12,
-                          right: 12,
-                          child: _TapScale(
-                            onTap: () => Navigator.of(ctx).pop(),
-                            child: Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.32),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.22),
-                                  width: 1,
-                                ),
-                              ),
-                              child: const Icon(
-                                Icons.close_rounded,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    // =======================================================
-                    // BODY DETAIL
-                    // =======================================================
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Badge status & Waktu
-                          _StaggerIn(
-                            index: 1,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: badgeColor.withValues(
-                                      alpha: isDark ? 0.20 : 0.10,
-                                    ),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: badgeColor.withValues(
-                                        alpha: isDark ? 0.35 : 0.20,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        penting
-                                            ? Icons.priority_high_rounded
-                                            : Icons.campaign_rounded,
-                                        size: 14,
-                                        color: badgeColor,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        penting ? 'PENTING' : 'INFO',
-                                        style: TextStyle(
-                                          color: badgeColor,
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 0.4,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      Icon(
-                                        Icons.schedule_rounded,
-                                        size: 13,
-                                        color: subColor,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Flexible(
-                                        child: Text(
-                                          formatTanggalJam(p.tanggalTayang),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: subColor,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          const SizedBox(height: 14),
-
-                          // Judul Pengumuman
-                          _StaggerIn(
-                            index: 2,
-                            child: Text(
-                              p.judul,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: textColor,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                height: 1.25,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(height: 10),
-
-                          // Ringkasan dalam Card Preview
-                          _StaggerIn(
-                            index: 3,
-                            child: Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.04)
-                                    : const Color(0xFFF8FAFC),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: isDark
-                                      ? Colors.white.withValues(alpha: 0.06)
-                                      : const Color(0xFFEDF2F7),
-                                ),
-                              ),
-                              child: Text(
-                                p.ringkasan,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: isDark
-                                      ? const Color(0xFFCBD5E1)
-                                      : const Color(0xFF475569),
-                                  fontSize: 13,
-                                  height: 1.45,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          if (p.adaLampiran) ...[
-                            const SizedBox(height: 10),
-                            _StaggerIn(
-                              index: 4,
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.attach_file_rounded,
-                                    size: 14,
-                                    color: _accent,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      p.lampiranNama ??
-                                          'Memiliki berkas lampiran',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        color: _accent,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-
-                          const SizedBox(height: 18),
-
-                          // Tombol Aksi
-                          _StaggerIn(
-                            index: 5,
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  flex: 2,
-                                  child: SizedBox(
-                                    height: 44,
-                                    child: _TapScale(
-                                      onTap: () {
-                                        if (Navigator.of(ctx).canPop()) {
-                                          Navigator.of(ctx).pop();
-                                        }
-                                      },
-                                      child: Container(
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: isDark
-                                              ? Colors.white
-                                                  .withValues(alpha: 0.06)
-                                              : const Color(0xFFF1F5F9),
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                          border: Border.all(
-                                            color: isDark
-                                                ? Colors.white
-                                                    .withValues(alpha: 0.08)
-                                                : const Color(0xFFE2E8F0),
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'Nanti',
-                                          style: TextStyle(
-                                            color: subColor,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  flex: 3,
-                                  child: SizedBox(
-                                    height: 44,
-                                    child: _TapScale(
-                                      onTap: () {
-                                        if (Navigator.of(ctx).canPop()) {
-                                          Navigator.of(ctx).pop();
-                                        }
-                                        showPengumumanDetail(context, p);
-                                      },
-                                      child: Container(
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            colors: penting
-                                                ? const [
-                                                    Color(0xFFDC2626),
-                                                    Color(0xFFB91C1C),
-                                                  ]
-                                                : const [
-                                                    _navy,
-                                                    Color(0xFF1E5BB0),
-                                                  ],
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                          ),
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: (penting
-                                                      ? const Color(0xFFDC2626)
-                                                      : _navy)
-                                                  .withValues(alpha: 0.35),
-                                              blurRadius: 12,
-                                              offset: const Offset(0, 4),
-                                            ),
-                                          ],
-                                        ),
-                                        child: const Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Text(
-                                              'Baca Detail',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                            SizedBox(width: 6),
-                                            Icon(
-                                              Icons.arrow_forward_rounded,
-                                              color: Colors.white,
-                                              size: 16,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              onClose: () {
+                if (Navigator.of(ctx).canPop()) {
+                  Navigator.of(ctx).pop();
+                }
+              },
+              onOpenImage: (url) => _bukaGambarPenuh(context, url),
+              onReadDetail: () {
+                if (Navigator.of(ctx).canPop()) {
+                  Navigator.of(ctx).pop();
+                }
+                showPengumumanDetail(context, p);
+              },
             ),
           ),
         ),
@@ -966,18 +705,713 @@ Future<void> showPengumumanPopup(BuildContext context, Pengumuman p) async {
     transitionBuilder: (ctx, anim, secondaryAnim, child) {
       final curved = CurvedAnimation(
         parent: anim,
-        curve: Curves.easeOutBack,
+        curve: Curves.easeOutCubic,
       );
 
-      return Opacity(
-        opacity: anim.value.clamp(0.0, 1.0),
+      return FadeTransition(
+        opacity: curved,
         child: ScaleTransition(
-          scale: Tween<double>(begin: 0.85, end: 1.0).animate(curved),
+          scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
           child: child,
         ),
       );
     },
   );
+}
+
+class _PengumumanPopupCard extends StatelessWidget {
+  final Pengumuman pengumuman;
+  final double width;
+  final VoidCallback onClose;
+  final ValueChanged<String> onOpenImage;
+  final VoidCallback onReadDetail;
+
+  const _PengumumanPopupCard({
+    required this.pengumuman,
+    required this.width,
+    required this.onClose,
+    required this.onOpenImage,
+    required this.onReadDetail,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool adaGambar = _lampiranAdalahGambar(pengumuman);
+    final bool penting = pengumuman.isPenting;
+
+    final Color textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final Color subColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    const double cardRadius = 24;
+
+    return Container(
+      width: width,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(cardRadius),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.44 : 0.18),
+            blurRadius: 34,
+            offset: const Offset(0, 16),
+          ),
+          BoxShadow(
+            color: (penting ? const Color(0xFFDC2626) : _navy)
+                .withValues(alpha: 0.14),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(cardRadius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: CustomPaint(
+            foregroundPainter: _FrostedGlassEdgePainter(
+              radius: cardRadius,
+              isDark: isDark,
+            ),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(cardRadius),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: isDark
+                      ? [
+                          const Color(0xFF162033).withValues(alpha: 0.84),
+                          const Color(0xFF0F172A).withValues(alpha: 0.78),
+                        ]
+                      : [
+                          Colors.white.withValues(alpha: 0.85),
+                          const Color(0xFFF0F9FF).withValues(alpha: 0.74),
+                          Colors.white.withValues(alpha: 0.82),
+                        ],
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(
+                    isDark: isDark,
+                    adaGambar: adaGambar,
+                    penting: penting,
+                  ),
+                  _buildBody(
+                    isDark: isDark,
+                    adaGambar: adaGambar,
+                    penting: penting,
+                    textColor: textColor,
+                    subColor: subColor,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader({
+    required bool isDark,
+    required bool adaGambar,
+    required bool penting,
+  }) {
+    final String labelHeader =
+        penting ? 'PENGUMUMAN PENTING' : 'PENGUMUMAN TERBARU';
+
+    return Stack(
+      children: [
+        Container(
+          height: adaGambar ? 172 : 128,
+          width: double.infinity,
+          decoration: adaGambar
+              ? null
+              : BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: penting
+                        ? [
+                            const Color(0xFF7F1D1D).withValues(alpha: 0.90),
+                            const Color(0xFFB91C1C).withValues(alpha: 0.84),
+                            const Color(0xFFDC2626).withValues(alpha: 0.78),
+                          ]
+                        : [
+                            const Color(0xFF071938).withValues(alpha: 0.90),
+                            _navy.withValues(alpha: 0.84),
+                            const Color(0xFF174A9E).withValues(alpha: 0.76),
+                          ],
+                  ),
+                ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (adaGambar) ...[
+                InkWell(
+                  onTap: () => onOpenImage(
+                    pengumuman.lampiranUrlLengkap ?? pengumuman.lampiranUrl!,
+                  ),
+                  child: Image.network(
+                    pengumuman.lampiranUrlLengkap ?? pengumuman.lampiranUrl!,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return ColoredBox(
+                        color: isDark
+                            ? const Color(0xFF1B2332)
+                            : const Color(0xFFEDEFF2),
+                        child: const Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: _accent,
+                          ),
+                        ),
+                      );
+                    },
+                    errorBuilder: (context, error, stack) {
+                      return ColoredBox(
+                        color: isDark
+                            ? const Color(0xFF1B2332)
+                            : const Color(0xFFEDEFF2),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.image_outlined,
+                                color: _accent.withValues(alpha: 0.8),
+                                size: 36,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Foto Lampiran',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: _accent.withValues(alpha: 0.8),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.24),
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.56),
+                      ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 14,
+                  bottom: 12,
+                  child: _buildGlassPillBadge(
+                    icon: penting
+                        ? Icons.campaign_rounded
+                        : Icons.notifications_active_rounded,
+                    label: labelHeader,
+                  ),
+                ),
+              ] else ...[
+                // Kilau diagonal halus khas permukaan kaca
+                IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.14),
+                          Colors.white.withValues(alpha: 0.03),
+                          Colors.transparent,
+                        ],
+                        stops: const [0.0, 0.42, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ClipOval(
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.16),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.36),
+                                width: 1.3,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.18),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              penting
+                                  ? Icons.campaign_rounded
+                                  : Icons.notifications_active_rounded,
+                              color: Colors.white,
+                              size: 25,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      _buildGlassPillBadge(label: labelHeader),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    height: 1,
+                    color: Colors.white.withValues(alpha: 0.22),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Positioned(
+          top: 12,
+          right: 12,
+          child: _TapScale(
+            onTap: onClose,
+            child: ClipOval(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.22),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.34),
+                      width: 1,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.close_rounded,
+                    color: Colors.white,
+                    size: 17,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGlassPillBadge({IconData? icon, required String label}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4.5),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.24),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.28),
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, color: Colors.white, size: 13),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.75,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody({
+    required bool isDark,
+    required bool adaGambar,
+    required bool penting,
+    required Color textColor,
+    required Color subColor,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              _StatusChipBadge(penting: penting, isDark: isDark),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 13,
+                      color: subColor,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        formatTanggalJam(pengumuman.tanggalTayang),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: subColor,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            pengumuman.judul,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: textColor,
+              fontSize: 17.5,
+              fontWeight: FontWeight.w800,
+              height: 1.25,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : Colors.white.withValues(alpha: 0.58),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.11)
+                    : Colors.white.withValues(alpha: 0.88),
+              ),
+              boxShadow: isDark
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: _navy.withValues(alpha: 0.04),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+            ),
+            child: Text(
+              pengumuman.ringkasan,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: isDark
+                    ? const Color(0xFFCBD5E1)
+                    : const Color(0xFF334155),
+                fontSize: 13,
+                height: 1.45,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ),
+          if (pengumuman.adaLampiran && !adaGambar) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: _accent.withValues(alpha: isDark ? 0.16 : 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: _accent.withValues(alpha: isDark ? 0.28 : 0.20),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.attach_file_rounded,
+                    size: 14,
+                    color: _accent,
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      pengumuman.lampiranNama ?? 'Memiliki berkas lampiran',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: _accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              SizedBox(
+                width: 92,
+                height: 44,
+                child: _TapScale(
+                  onTap: onClose,
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.62),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.14)
+                            : Colors.white.withValues(alpha: 0.90),
+                        width: 1.1,
+                      ),
+                      boxShadow: isDark
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: _navy.withValues(alpha: 0.05),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Nanti',
+                        style: TextStyle(
+                          color: subColor,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: _TapScale(
+                    onTap: onReadDetail,
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: penting ? null : _navy,
+                        gradient: penting
+                            ? const LinearGradient(
+                                colors: [
+                                  Color(0xFFDC2626),
+                                  Color(0xFFB91C1C),
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              )
+                            : null,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.22),
+                          width: 1,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: (penting ? const Color(0xFFDC2626) : _navy)
+                                .withValues(alpha: 0.30),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Baca Detail',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            SizedBox(width: 6),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Badge kapsul status pengumuman (`PENTING` / `INFO`) bergaya kaca.
+class _StatusChipBadge extends StatelessWidget {
+  final bool penting;
+  final bool isDark;
+
+  const _StatusChipBadge({
+    required this.penting,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color badgeColor =
+        penting ? const Color(0xFFEF4444) : const Color(0xFF0284C7);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+      decoration: BoxDecoration(
+        color: badgeColor.withValues(alpha: isDark ? 0.22 : 0.11),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: badgeColor.withValues(alpha: isDark ? 0.38 : 0.24),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            penting ? Icons.priority_high_rounded : Icons.campaign_rounded,
+            size: 13.5,
+            color: badgeColor,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            penting ? 'PENTING' : 'INFO',
+            style: TextStyle(
+              color: badgeColor,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Melukis tepian spekular tipis pada permukaan dialog/sheet kaca.
+class _FrostedGlassEdgePainter extends CustomPainter {
+  final double radius;
+  final bool isDark;
+  final bool topCornersOnly;
+
+  const _FrostedGlassEdgePainter({
+    required this.radius,
+    required this.isDark,
+    this.topCornersOnly = false,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = topCornersOnly
+        ? Rect.fromLTWH(0.75, 0.75, size.width - 1.5, size.height + 2)
+        : (Offset.zero & size).deflate(0.75);
+    final borderRadius = topCornersOnly
+        ? BorderRadius.vertical(top: Radius.circular(radius - 0.75))
+        : BorderRadius.circular(radius - 0.75);
+    final rrect = borderRadius.toRRect(rect);
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.35
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: isDark
+            ? [
+                Colors.white.withValues(alpha: 0.26),
+                const Color(0xFF7DD3FC).withValues(alpha: 0.10),
+                Colors.white.withValues(alpha: 0.16),
+              ]
+            : [
+                Colors.white.withValues(alpha: 0.94),
+                const Color(0xFFBAE6FD).withValues(alpha: 0.48),
+                Colors.white.withValues(alpha: 0.72),
+              ],
+        stops: const [0.0, 0.5, 1.0],
+      ).createShader(Offset.zero & size);
+
+    canvas.drawRRect(rrect, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FrostedGlassEdgePainter oldDelegate) =>
+      oldDelegate.radius != radius ||
+      oldDelegate.isDark != isDark ||
+      oldDelegate.topCornersOnly != topCornersOnly;
 }
 
 /// Kartu "Berita & Pengumuman" gaya banner untuk dashboard kelima role
@@ -1134,12 +1568,13 @@ class _PengumumanCardState extends State<PengumumanCard> {
             ),
             image: adaGambar
                 ? DecorationImage(
-                    image: NetworkImage(p.lampiranUrl!),
+                    image: NetworkImage(p.lampiranUrlLengkap ?? p.lampiranUrl!),
                     fit: BoxFit.cover,
                     colorFilter: ColorFilter.mode(
                       Colors.black.withValues(alpha: 0.35),
                       BlendMode.darken,
                     ),
+                    onError: (_, __) {},
                   )
                 : null,
             boxShadow: [

@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -10,7 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/user_role.dart';
 import '../../services/api_service.dart';
+import '../../theme/app_colors.dart';
+import '../../utils/period_helper.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
+import '../../widgets/previous_period_widgets.dart';
 import 'payroll_screen.dart' show formatRupiah;
 
 class _LemburRow {
@@ -87,9 +89,14 @@ Future<List<_LemburRow>> _fetchLembur(AppUser? user) async {
     final res = await ApiService.getLembur(nik: user?.nik);
     if (res['success'] == true && res['data'] is List) {
       final list = res['data'] as List;
-      return list
+      final items = list
           .map((r) => _LemburRow.fromMap(Map<String, dynamic>.from(r as Map)))
           .toList();
+      return sortByPeriodDesc(
+        items,
+        labelOf: (e) => e.bulan,
+        dedupeByPeriod: true,
+      );
     }
   } catch (e) {
     debugPrint('Gagal fetch lembur via ApiService: $e');
@@ -111,7 +118,6 @@ class LemburScreen extends StatefulWidget {
 class _LemburScreenState extends State<LemburScreen> {
   late Future<List<_LemburRow>> _future;
   bool _isGenerating = false;
-  int _selectedIndex = 0;
 
   @override
   void initState() {
@@ -315,34 +321,11 @@ class _LemburScreenState extends State<LemburScreen> {
   }
 
   Widget _buildCekDetailButton(_LemburRow item) {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: ElevatedButton.icon(
-        onPressed: _isGenerating ? null : () => _downloadLemburPdf(item),
-        icon: _isGenerating
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
-                  color: Colors.white,
-                ),
-              )
-            : const Icon(Icons.description_outlined, size: 19),
-        label: Text(
-          _isGenerating ? 'Menyiapkan PDF...' : 'Cek Detail',
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: FeatureScaffold.navy,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
+    return GlassPrimaryButton(
+      label: _isGenerating ? 'Menyiapkan PDF...' : 'Cek Detail',
+      icon: Icons.description_outlined,
+      isLoading: _isGenerating,
+      onPressed: () => _downloadLemburPdf(item),
     );
   }
 
@@ -361,11 +344,17 @@ class _LemburScreenState extends State<LemburScreen> {
           if (snapshot.hasError) {
             return Center(
               child: Padding(
-                padding: const EdgeInsets.all(40),
-                child: Text(
-                  'Gagal memuat data lembur: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat data lembur: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ),
             );
@@ -377,175 +366,319 @@ class _LemburScreenState extends State<LemburScreen> {
             return RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
+                padding: const EdgeInsets.all(20),
                 children: const [
-                  EmptyState(message: 'Belum ada data lembur'),
+                  EmptyState(
+                    icon: Icons.access_time_rounded,
+                    message: 'Belum ada data lembur',
+                  ),
                 ],
               ),
             );
           }
 
-          final selectedItem = data[_selectedIndex.clamp(0, data.length - 1)];
+          final terbaru = data.first;
+          final riwayatSebelumnya =
+              data.length > 1 ? data.sublist(1) : <_LemburRow>[];
 
           return RefreshIndicator(
             onRefresh: _refresh,
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
-              itemCount: data.length + 1,
-              itemBuilder: (context, index) {
-                if (index == data.length) {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: _buildCekDetailButton(selectedItem),
-                  );
-                }
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _LemburPeriodCard(
+                          item: terbaru,
+                          selected: true,
+                          onTap: () => _downloadLemburPdf(terbaru),
+                        ),
+                        const SizedBox(height: 20),
+                        _buildCekDetailButton(terbaru),
+                        const SizedBox(height: 12),
+                        PreviousPeriodButton(
+                          label: 'Lihat Periode Sebelumnya',
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => _LemburPreviousScreen(
+                                  riwayat: riwayatSebelumnya,
+                                  onDownloadPdf: _downloadLemburPdf,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
 
-                final item = data[index];
-                final isSelected = index == _selectedIndex;
+class _LemburPeriodCard extends StatelessWidget {
+  final _LemburRow item;
+  final bool selected;
+  final VoidCallback onTap;
 
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: InkWell(
-                    onTap: () {
-                      setState(() => _selectedIndex = index);
-                      _downloadLemburPdf(item);
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: isSelected
-                            ? Border.all(
-                                color: FeatureScaffold.accent, width: 1.5)
-                            : null,
+  const _LemburPeriodCard({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: GlassSurface(
+        padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+        borderRadius: 18,
+        tintColor: selected ? FeatureScaffold.accent : null,
+        borderColor: selected
+            ? FeatureScaffold.accent.withValues(alpha: 0.65)
+            : null,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    FeatureScaffold.accent,
+                    FeatureScaffold.navy,
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.24),
+                ),
+              ),
+              child: const Icon(
+                Icons.access_time_filled_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: GlassTrailingRow(
+                gap: 10,
+                maxTrailingFraction: 0.42,
+                leading: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.bulan,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary(context),
                       ),
-                      child: InfoCard(
-                        padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+                    ),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: FeatureScaffold.accent
+                              .withValues(alpha: isDark ? 0.18 : 0.10),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: FeatureScaffold.accent
+                                .withValues(alpha: isDark ? 0.34 : 0.24),
+                          ),
+                        ),
                         child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              alignment: Alignment.center,
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    FeatureScaffold.accent,
-                                    FeatureScaffold.navy,
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Text(
-                                '${index + 1}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                            Icon(
+                              Icons.access_time_filled_rounded,
+                              size: 12,
+                              color: isDark
+                                  ? const Color(0xFF38BDF8)
+                                  : FeatureScaffold.accent,
                             ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.bulan,
-                                    style: const TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: FeatureScaffold.navy,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFE3F1F8),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          Icons.access_time_filled_rounded,
-                                          size: 12,
-                                          color: FeatureScaffold.accent,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${item.jamLembur % 1 == 0 ? item.jamLembur.toInt() : item.jamLembur} jam',
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: FeatureScaffold.accent,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (item.keterangan != null &&
-                                      item.keterangan!.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      item.keterangan!,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey[600],
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    'Ketuk untuk unduh slip PDF',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      color: Colors.grey[500],
-                                    ),
-                                  ),
-                                ],
+                            const SizedBox(width: 4),
+                            Text(
+                              '${item.jamLembur % 1 == 0 ? item.jamLembur.toInt() : item.jamLembur} jam',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? const Color(0xFF38BDF8)
+                                    : FeatureScaffold.accent,
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                const Text(
-                                  'Uang Lembur',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w500,
-                                    color: Color(0xFF95A5A6),
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  formatRupiah(item.uangLembur),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: FeatureScaffold.navy,
-                                  ),
-                                ),
-                              ],
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                    if (item.keterangan != null &&
+                        item.keterangan!.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        item.keterangan!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary(context),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 3),
+                    Text(
+                      'Ketuk untuk unduh slip PDF',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: AppColors.textSecondary(context),
+                      ),
+                    ),
+                  ],
+                ),
+                trailing: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Uang Lembur',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary(context),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      formatRupiah(item.uangLembur),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: isDark
+                            ? const Color(0xFF93C5FD)
+                            : FeatureScaffold.navy,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          );
-        },
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _LemburPreviousScreen extends StatefulWidget {
+  final List<_LemburRow> riwayat;
+  final Future<void> Function(_LemburRow item) onDownloadPdf;
+
+  const _LemburPreviousScreen({
+    required this.riwayat,
+    required this.onDownloadPdf,
+  });
+
+  @override
+  State<_LemburPreviousScreen> createState() => _LemburPreviousScreenState();
+}
+
+class _LemburPreviousScreenState extends State<_LemburPreviousScreen> {
+  int _selectedIndex = 0;
+  bool _isGenerating = false;
+
+  Future<void> _handleDownload(_LemburRow item) async {
+    setState(() => _isGenerating = true);
+    try {
+      await widget.onDownloadPdf(item);
+    } finally {
+      if (mounted) setState(() => _isGenerating = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.riwayat;
+    return FeatureScaffold(
+      title: 'Lembur Periode Sebelumnya',
+      subtitle: 'Tinjau jam & uang lembur periode lalu',
+      icon: Icons.history_rounded,
+      child: list.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.all(20),
+              child: EmptyState(
+                icon: Icons.access_time_rounded,
+                message: 'Belum ada data lembur periode sebelumnya',
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Builder(
+                      builder: (context) {
+                        final selected =
+                            list[_selectedIndex.clamp(0, list.length - 1)];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(left: 4, bottom: 8),
+                              child: GlassSectionLabel('PILIH PERIODE'),
+                            ),
+                            PeriodSelectorStrip(
+                              labels: [for (final e in list) e.bulan],
+                              selectedIndex:
+                                  _selectedIndex.clamp(0, list.length - 1),
+                              onSelected: (idx) =>
+                                  setState(() => _selectedIndex = idx),
+                            ),
+                            const SizedBox(height: 18),
+                            _LemburPeriodCard(
+                              item: selected,
+                              selected: true,
+                              onTap: () => _handleDownload(selected),
+                            ),
+                            const SizedBox(height: 22),
+                            GlassPrimaryButton(
+                              label: _isGenerating
+                                  ? 'Menyiapkan PDF...'
+                                  : 'Cek Detail',
+                              icon: Icons.description_outlined,
+                              isLoading: _isGenerating,
+                              onPressed: () => _handleDownload(selected),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

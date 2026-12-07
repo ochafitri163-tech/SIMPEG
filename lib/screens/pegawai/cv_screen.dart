@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import '../../models/user_role.dart';
+import '../../theme/app_colors.dart';
 import '../../widgets/feature_scaffold.dart';
+import '../../widgets/glass_ui.dart';
 
 class _CvData {
   final Map<String, dynamic> pegawai;
@@ -141,11 +143,17 @@ class _CvScreenState extends State<CvScreen> {
           if (snapshot.hasError) {
             return Center(
               child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  'Gagal memuat Curriculum Vitae: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                padding: const EdgeInsets.all(24),
+                child: GlassSurface(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'Gagal memuat Curriculum Vitae: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary(context),
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ),
             );
@@ -177,22 +185,29 @@ class _CvScreenState extends State<CvScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
-                // Header CV Card (Navy gradient style)
+                // Header CV Card (Frosted Navy Hero Card)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF0D2C6E), Color(0xFF1E5FBF), Color(0xFF3B82F6)],
+                      colors: [
+                        Color(0xFF0D2C6E),
+                        Color(0xFF1D4ED8),
+                      ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.24),
+                      width: 1,
+                    ),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF0D2C6E).withValues(alpha: 0.25),
-                        blurRadius: 14,
-                        offset: const Offset(0, 6),
+                        color: const Color(0xFF0D2C6E).withValues(alpha: 0.28),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
                       ),
                     ],
                   ),
@@ -203,15 +218,19 @@ class _CvScreenState extends State<CvScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            width: 65,
-                            height: 80,
+                            width: 64,
+                            height: 78,
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.4), width: 1.5),
+                              color: Colors.white.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.34),
+                                width: 1.2,
+                              ),
                             ),
                             child: const Center(
-                              child: Icon(Icons.person, color: Colors.white, size: 36),
+                              child: Icon(Icons.person_rounded,
+                                  color: Colors.white, size: 34),
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -220,10 +239,15 @@ class _CvScreenState extends State<CvScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3.5),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(6),
+                                    color: Colors.white.withValues(alpha: 0.18),
+                                    borderRadius: BorderRadius.circular(7),
+                                    border: Border.all(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.28),
+                                    ),
                                   ),
                                   child: const Text(
                                     'CURRICULUM VITAE',
@@ -231,7 +255,7 @@ class _CvScreenState extends State<CvScreen> {
                                       color: Colors.white,
                                       fontSize: 10,
                                       fontWeight: FontWeight.w800,
-                                      letterSpacing: 1.2,
+                                      letterSpacing: 1.1,
                                     ),
                                   ),
                                 ),
@@ -241,7 +265,7 @@ class _CvScreenState extends State<CvScreen> {
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 16,
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -266,14 +290,19 @@ class _CvScreenState extends State<CvScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      Divider(color: Colors.white.withValues(alpha: 0.2), height: 1),
+                      Divider(
+                          color: Colors.white.withValues(alpha: 0.22),
+                          height: 1),
                       const SizedBox(height: 12),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildHeaderMeta('NIK', nik),
-                          _buildHeaderMeta('GOLONGAN', golongan),
-                          _buildHeaderMeta('STATUS', statusPeg),
+                          Expanded(child: _buildHeaderMeta('NIK', nik)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                              child: _buildHeaderMeta('GOLONGAN', golongan)),
+                          const SizedBox(width: 8),
+                          Expanded(child: _buildHeaderMeta('STATUS', statusPeg)),
                         ],
                       ),
                     ],
@@ -507,8 +536,10 @@ class _CvScreenState extends State<CvScreen> {
       children: [
         Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.65),
+            color: Colors.white.withValues(alpha: 0.68),
             fontSize: 10,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.5,
@@ -517,10 +548,12 @@ class _CvScreenState extends State<CvScreen> {
         const SizedBox(height: 2),
         Text(
           value,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 12.5,
-            fontWeight: FontWeight.bold,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],
@@ -532,40 +565,47 @@ class _CvScreenState extends State<CvScreen> {
     required IconData icon,
     required List<Widget> children,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final headerTone =
+        isDark ? const Color(0xFF38BDF8) : FeatureScaffold.navy;
+
+    return GlassSurface(
+      width: double.infinity,
+      padding: EdgeInsets.zero,
+      borderRadius: 18,
+      blurSigma: 14,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.14 : 0.08),
+              border: Border(
+                bottom: BorderSide(color: AppColors.divider(context)),
+              ),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 18, color: const Color(0xFF1E40AF)),
-                const SizedBox(width: 8),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1E40AF),
-                    letterSpacing: 0.5,
+                GlassIconBox(
+                  icon: icon,
+                  color: headerTone,
+                  size: 28,
+                  iconSize: 15,
+                  borderRadius: 8,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: headerTone,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
               ],
@@ -584,29 +624,33 @@ class _CvScreenState extends State<CvScreen> {
   }
 
   Widget _buildKvRow(String label, String value) {
+    final labelWidth = MediaQuery.of(context).size.width < 360 ? 96.0 : 118.0;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 125,
+            width: labelWidth,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
-                color: Color(0xFF64748B),
+                color: AppColors.textSecondary(context),
                 fontWeight: FontWeight.w500,
               ),
             ),
           ),
-          const Text(' :  ', style: TextStyle(color: Color(0xFF94A3B8))),
+          Text(
+            ' :  ',
+            style: TextStyle(color: AppColors.textSecondary(context)),
+          ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
-                color: Color(0xFF1E293B),
+                color: AppColors.textPrimary(context),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -621,13 +665,20 @@ class _CvScreenState extends State<CvScreen> {
     String? subtitle,
     required String trailing,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : Colors.white.withValues(alpha: 0.58),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.12)
+              : Colors.white.withValues(alpha: 0.85),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -638,19 +689,19 @@ class _CvScreenState extends State<CvScreen> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
+                    color: AppColors.textPrimary(context),
                   ),
                 ),
                 if (subtitle != null) ...[
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: Color(0xFF64748B),
+                      color: AppColors.textSecondary(context),
                     ),
                   ),
                 ],
@@ -658,21 +709,11 @@ class _CvScreenState extends State<CvScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: const Color(0xFFBFDBFE)),
-            ),
-            child: Text(
-              trailing,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF1D4ED8),
-              ),
-            ),
+          StatusBadge(
+            label: trailing,
+            color: isDark
+                ? const Color(0xFF38BDF8)
+                : const Color(0xFF0284C7),
           ),
         ],
       ),
@@ -684,10 +725,10 @@ class _CvScreenState extends State<CvScreen> {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontStyle: FontStyle.italic,
-          color: Color(0xFF94A3B8),
+          color: AppColors.textSecondary(context),
         ),
       ),
     );
