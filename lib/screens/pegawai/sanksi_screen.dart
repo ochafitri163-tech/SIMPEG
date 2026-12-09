@@ -7,20 +7,35 @@ class _SanksiRow {
   final String tanggal;
   final String keterangan;
   final String status;
+  final bool isDariPengaduan;
+  final String sumberLabel;
 
   const _SanksiRow({
     required this.jenisSanksi,
     required this.tanggal,
     required this.keterangan,
     required this.status,
+    required this.isDariPengaduan,
+    required this.sumberLabel,
   });
 
   factory _SanksiRow.fromMap(Map<String, dynamic> row) {
+    final ket = (row['keterangan'] ?? row['alasan'] ?? '-').toString();
+    final isPengaduan = row['is_dari_pengaduan'] == true ||
+        row['sk_sanksi_id'] != null ||
+        RegExp(r'\bPGD-\d+', caseSensitive: false).hasMatch(ket);
     return _SanksiRow(
-      jenisSanksi: (row['jenis_sanksi'] ?? row['jenis'] ?? 'Sanksi Disiplin') as String,
-      tanggal: (row['tanggal'] ?? row['tgl_sanksi'] ?? row['created_at'] ?? '-') as String,
-      keterangan: (row['keterangan'] ?? row['alasan'] ?? '-') as String,
-      status: (row['status'] ?? 'Aktif') as String,
+      jenisSanksi:
+          (row['jenis_sanksi'] ?? row['jenis'] ?? 'Sanksi Disiplin').toString(),
+      tanggal:
+          (row['tanggal'] ?? row['tgl_sanksi'] ?? row['created_at'] ?? '-')
+              .toString(),
+      keterangan: ket,
+      status: (row['status'] ?? 'Aktif').toString(),
+      isDariPengaduan: isPengaduan,
+      sumberLabel: (row['sumber_label'] ??
+              (isPengaduan ? 'Dari Pengaduan' : 'Di Luar Pengaduan'))
+          .toString(),
     );
   }
 }
@@ -124,6 +139,13 @@ class _SanksiScreenState extends State<SanksiScreen> {
                             ),
                             StatusBadge.auto(item.status),
                           ],
+                        ),
+                        const SizedBox(height: 8),
+                        StatusBadge(
+                          label: item.sumberLabel,
+                          color: item.isDariPengaduan
+                              ? const Color(0xFFDC2626)
+                              : const Color(0xFF475569),
                         ),
                         const SizedBox(height: 10),
                         InfoRow(label: 'Tanggal', value: item.tanggal),

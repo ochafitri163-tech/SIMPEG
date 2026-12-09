@@ -45,20 +45,38 @@ class _SanksiRow {
   final String tanggal;
   final String keterangan;
   final String tingkat;
+  final bool isDariPengaduan;
+  final String sumberLabel;
+  final String? nomorSk;
+  final String? nomorPengaduan;
 
   const _SanksiRow({
     required this.jenisSanksi,
     required this.tanggal,
     required this.keterangan,
     required this.tingkat,
+    required this.isDariPengaduan,
+    required this.sumberLabel,
+    this.nomorSk,
+    this.nomorPengaduan,
   });
 
   factory _SanksiRow.fromMap(Map<String, dynamic> row) {
+    final ket = (row['keterangan'] ?? '').toString();
+    final isPengaduan = row['is_dari_pengaduan'] == true ||
+        row['sk_sanksi_id'] != null ||
+        RegExp(r'\bPGD-\d+', caseSensitive: false).hasMatch(ket);
     return _SanksiRow(
-      jenisSanksi: row['jenis_sanksi'] as String,
-      tanggal: row['tanggal'] as String,
-      keterangan: (row['keterangan'] ?? '') as String,
-      tingkat: (row['tingkat'] ?? '') as String,
+      jenisSanksi: (row['jenis_sanksi'] ?? 'Sanksi Disiplin').toString(),
+      tanggal: (row['tanggal'] ?? '-').toString(),
+      keterangan: ket,
+      tingkat: (row['tingkat'] ?? 'Sedang').toString(),
+      isDariPengaduan: isPengaduan,
+      sumberLabel: (row['sumber_label'] ??
+              (isPengaduan ? 'Dari Pengaduan' : 'Di Luar Pengaduan'))
+          .toString(),
+      nomorSk: row['nomor_sk']?.toString(),
+      nomorPengaduan: row['nomor_pengaduan']?.toString(),
     );
   }
 }
@@ -390,6 +408,26 @@ class _PrestasiSanksiScreenState extends State<PrestasiSanksiScreen> {
                       ),
                       const SizedBox(height: 12),
                       Divider(height: 1, color: AppColors.divider(context)),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          StatusBadge(
+                            label: item.sumberLabel,
+                            color: item.isDariPengaduan
+                                ? const Color(0xFFDC2626)
+                                : const Color(0xFF475569),
+                          ),
+                          if (item.nomorSk != null &&
+                              item.nomorSk!.isNotEmpty &&
+                              item.nomorSk != '-')
+                            StatusBadge(
+                              label: 'SK: ${item.nomorSk}',
+                              color: const Color(0xFF0284C7),
+                            ),
+                        ],
+                      ),
                       const SizedBox(height: 10),
                       InfoRow(label: 'Tanggal', value: item.tanggal),
                       const SizedBox(height: 6),

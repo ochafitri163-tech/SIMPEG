@@ -5,8 +5,6 @@ import '../../models/user_role.dart';
 import '../../widgets/role_guard.dart';
 import '../../widgets/pengumuman_card.dart';
 import '../shared/detail_pengaduan_screen.dart';
-import 'terbitkan_sk_screen.dart';
-import '../../widgets/konfirmasi_dialog.dart';
 import '../../widgets/glass_ui.dart';
 import '../../widgets/role_task_glass.dart';
 
@@ -35,7 +33,6 @@ class DashboardSdmScreen extends StatefulWidget {
 }
 
 class _DashboardSdmScreenState extends State<DashboardSdmScreen> {
-  static const Color _navy = Color(0xFF0D2C6E);
   static const Color _accent = Color(0xFF2E86AB);
 
   late Future<List<Pengaduan>> _future;
@@ -61,18 +58,6 @@ class _DashboardSdmScreenState extends State<DashboardSdmScreen> {
     await _future;
   }
 
-  void _showSnack(String message, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message, style: const TextStyle(fontSize: 13)),
-        backgroundColor: color,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        margin: const EdgeInsets.all(16),
-      ),
-    );
-  }
-
   Future<void> _bukaDetail(Pengaduan p) async {
     final id = p.supabaseId;
     if (id == null) return;
@@ -86,207 +71,37 @@ class _DashboardSdmScreenState extends State<DashboardSdmScreen> {
     await _refresh();
   }
 
-  Future<T?> _openSheet<T>(
-      Widget Function(BuildContext, void Function(void Function())) builder) {
-    return showGlassStatefulSheet<T>(
-      context: context,
-      builder: builder,
-    );
-  }
-
-  Widget _grip() => const GlassSheetDragHandle();
-
-  // ---------- Selesaikan tindak lanjut administratif (via SK Sanksi) ----------
-  // Tombol "Selesaikan" pada kartu pengaduan langsung membuka form
-  // Terbitkan SK Sanksi dengan data pengaduan (NIK, nama, golongan,
-  // ringkasan) sudah terisi otomatis. Saat SK diterbitkan di sana,
-  // [SkSanksiService.terbitkan] otomatis menandai pengaduan ini selesai
-  // (lihat pengaduanId di dalamnya), jadi tidak perlu lagi menu terpisah
-  // "Terbitkan SK Sanksi" di titik tiga.
-  Future<void> _bukaTerbitkanSk(Pengaduan p) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => TerbitkanSkScreen(
-          user: widget.user,
-          pengaduan: p,
-          pengaduanId: p.supabaseId,
+  Widget _buildWebOnlyInfoBanner() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: GlassSurface(
+        width: double.infinity,
+        enableBlur: true,
+        borderRadius: 14,
+        padding: const EdgeInsets.all(14),
+        tintColor: _accent,
+        borderColor: _accent.withValues(alpha: 0.28),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.computer_rounded, color: _accent, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Penerbitan SK Sanksi hanya dapat dilakukan melalui Web SIMPEG. '
+                'Halaman ini digunakan untuk memantau pengaduan yang menunggu tindak lanjut SDM.',
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textPrimary(context),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
-    if (!mounted) return;
-    await _refresh();
-  }
-
-  // ---------- (lama) Selesaikan tanpa SK — tidak lagi dipakai tombol utama,
-  // tetap disimpan agar tidak menghapus fitur/logic yang sudah ada. ----------
-  // ignore: unused_element
-  Future<void> _bukaSelesaikan(Pengaduan p) async {
-    final catatanController = TextEditingController();
-    final nikController = TextEditingController(text: p.nikPelaku ?? '');
-    final nominalController = TextEditingController();
-    String catatanText = '';
-    String nikText = '';
-    String nominalText = '';
-
-    final ok = await _openSheet<bool>((ctx, setSheetState) {
-      return OnWidgetDispose(
-        onDispose: () {
-          catatanController.dispose();
-          nikController.dispose();
-          nominalController.dispose();
-        },
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _grip(),
-              const Text('Selesaikan Tindak Lanjut Administratif',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 4),
-              Text(p.nomorPengaduan,
-                  style: TextStyle(
-                      fontSize: 12.5, color: AppColors.textSecondary(context))),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFDECEC),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFF3C2C2)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.trending_down_rounded,
-                            size: 18, color: Color(0xFFC0392B)),
-                        SizedBox(width: 6),
-                        Text('Penurunan Gaji (Sanksi)',
-                            style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFC0392B))),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Opsional. Nominal akan langsung dipotong dari slip gaji '
-                      'periode terbaru pegawai (terintegrasi payroll).',
-                      style: TextStyle(
-                          fontSize: 11.5,
-                          color: AppColors.textSecondary(context)),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: nikController,
-                      keyboardType: TextInputType.number,
-                      decoration: roleGlassInputDecoration(
-                        ctx,
-                        labelText: 'NIK pegawai',
-                        isDense: true,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: nominalController,
-                      keyboardType: TextInputType.number,
-                      decoration: roleGlassInputDecoration(
-                        ctx,
-                        labelText: 'Nominal penurunan (Rp)',
-                        prefixText: 'Rp ',
-                        isDense: true,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: catatanController,
-                maxLines: 3,
-                decoration: roleGlassInputDecoration(
-                  ctx,
-                  labelText: 'Catatan SDM (opsional)',
-                ),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    catatanText = catatanController.text.trim();
-                    nikText = nikController.text.trim();
-                    nominalText = nominalController.text;
-                    Navigator.pop(ctx, true);
-                  },
-                  icon: const Icon(Icons.check_circle_rounded, size: 18),
-                  label: const Text('Tandai Selesai'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _navy,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    });
-
-    if (ok != true) return;
-    final id = p.supabaseId;
-    if (id == null) return;
-
-    final nik = nikText;
-    final nominal =
-        int.tryParse(nominalText.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-
-    // Kalau salah satu field penurunan gaji diisi, keduanya wajib benar.
-    if ((nik.isNotEmpty && nominal <= 0) || (nik.isEmpty && nominal > 0)) {
-      _showSnack(
-          'Lengkapi NIK dan nominal penurunan gaji, atau kosongkan keduanya.',
-          Colors.red);
-      return;
-    }
-    if (!mounted) return;
-
-    final setuju = await showKonfirmasiDialog(
-      context: context,
-      judul: 'Konfirmasi Penyelesaian Pengaduan',
-      pesan:
-          'Apakah Anda yakin ingin menyelesaikan tindak lanjut pengaduan No. ${p.nomorPengaduan} ini?',
-      labelKonfirmasi: 'Ya, Selesaikan',
-      warnaKonfirmasi: const Color(0xFF27AE60),
-      iconHeader: Icons.check_circle_outline,
-    );
-    if (!setuju) return;
-
-    try {
-      await PengaduanService.sdmSelesaikan(
-        pengaduanId: id,
-        oleh: widget.user.name,
-        catatan: catatanText.isEmpty ? null : catatanText,
-        nikTerlapor: nik.isEmpty ? null : nik,
-        nominalPenurunanGaji: nominal > 0 ? nominal : null,
-      );
-
-      if (!mounted) return;
-      _showSnack(
-        nominal > 0
-            ? '${p.nomorPengaduan} selesai. Gaji NIK $nik diturunkan (Rp$nominal).'
-            : '${p.nomorPengaduan} ditandai selesai.',
-        const Color(0xFF27AE60),
-      );
-      await _refresh();
-    } catch (e) {
-      if (mounted) _showSnack('Gagal memproses: $e', Colors.red);
-    }
   }
 
   @override
@@ -351,11 +166,11 @@ class _DashboardSdmScreenState extends State<DashboardSdmScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildSection(
-                          'MENUNGGU TINDAK LANJUT SDM',
+                          'MENUNGGU TINDAK LANJUT SDM (VIA WEB)',
                           menungguAktif,
-                          (p) => _bukaTerbitkanSk(p),
+                          (p) => _bukaDetail(p),
                           'Tidak ada pengaduan yang perlu ditindaklanjuti.',
-                          'Terbitkan SK Sanksi',
+                          'Lihat Detail',
                         ),
                         if (selesai.isNotEmpty)
                           _buildSection(
@@ -376,12 +191,8 @@ class _DashboardSdmScreenState extends State<DashboardSdmScreen> {
                             children: clusterMenungguSdm
                                 .map((p) => _buildPengaduanCard(
                                     p,
-                                    p.sdmMenungguTindakLanjut
-                                        ? (item) => _bukaTerbitkanSk(item)
-                                        : null,
-                                    p.sdmMenungguTindakLanjut
-                                        ? 'Terbitkan SK Sanksi'
-                                        : 'Detail'))
+                                    (item) => _bukaDetail(item),
+                                    'Lihat Detail'))
                                 .toList(),
                           );
                     break;
@@ -401,6 +212,7 @@ class _DashboardSdmScreenState extends State<DashboardSdmScreen> {
                 content = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    _buildWebOnlyInfoBanner(),
                     _buildClusterBar(
                       countSemua: semua.length,
                       countMenunggu: clusterMenungguSdm.length,
@@ -455,7 +267,7 @@ class _DashboardSdmScreenState extends State<DashboardSdmScreen> {
         user: widget.user,
         notificationRole: UserRole.sdm,
         title: 'Tugas Tindak Lanjut SDM',
-        subtitle: 'Selesaikan tindak lanjut administratif pegawai',
+        subtitle: 'Pantau pengaduan (Penerbitan SK melalui Web SIMPEG)',
         roleBadge: 'SDM',
         showBackButton: widget.showBackButton,
         showHistoryAndTheme: false,

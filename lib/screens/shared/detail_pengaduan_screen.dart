@@ -12,7 +12,6 @@ import '../../widgets/media_lampiran_picker.dart';
 import '../../widgets/konfirmasi_dialog.dart';
 import '../../widgets/pegawai_picker_sheet.dart';
 import '../../theme/app_colors.dart';
-import '../sdm/terbitkan_sk_screen.dart';
 
 /// Halaman detail satu pengaduan. Panel aksi di bagian bawah BERUBAH
 /// otomatis tergantung role user & status pengaduan saat ini — jadi satu
@@ -48,12 +47,6 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
   final MediaLampiranController _investigasiMedia = MediaLampiranController();
   final TextEditingController _hasilController = TextEditingController();
   final TextEditingController _rekomendasiController = TextEditingController();
-
-  // Dipakai panel putusan sanksi SDM.
-  final TextEditingController _nomorSuratController = TextEditingController();
-  final TextEditingController _catatanSdmController = TextEditingController();
-  String _selectedJenisSanksi = 'Teguran Tertulis';
-  final MediaLampiranController _putusanMedia = MediaLampiranController();
 
   void _isiTemplateRekomendasi(Pengaduan p) {
     final nomor = p.nomorPengaduan;
@@ -98,8 +91,6 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
   void dispose() {
     _hasilController.dispose();
     _rekomendasiController.dispose();
-    _nomorSuratController.dispose();
-    _catatanSdmController.dispose();
     super.dispose();
   }
 
@@ -1758,24 +1749,6 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
     );
   }
 
-  /// Buka halaman Terbitkan SK Sanksi dengan data terlapor sudah terisi
-  /// otomatis. [SkSanksiService.terbitkan] akan menandai pengaduan ini
-  /// selesai, jadi setelah kembali cukup reload detail.
-  Future<void> _bukaTerbitkanSk(Pengaduan p) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => TerbitkanSkScreen(
-          user: widget.user,
-          pengaduan: p,
-          pengaduanId: p.supabaseId ?? widget.pengaduanId,
-        ),
-      ),
-    );
-    if (!mounted) return;
-    _reload();
-  }
-
   Widget _panelTerimaTolak({
     required String judul,
     required VoidCallback onTerima,
@@ -1986,164 +1959,50 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
   }
 
   Widget _panelSdmPutusanSanksi(Pengaduan p, String oleh) {
-    const listJenisSanksi = [
-      'Teguran Lisan',
-      'Teguran Tertulis',
-      'Penundaan Kenaikan Gaji Berkala',
-      'Penurunan Pangkat / Golongan',
-      'Pemotongan Gaji',
-      'Pembebasan Dari Jabatan',
-      'Pemberhentian Dengan Hormat',
-      'Pemberhentian Tidak Dengan Hormat (PHK)',
-      'Sanksi Disiplin Lainnya',
-    ];
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionTitle('Penerbitan Surat Putusan Sanksi SDM'),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           decoration: _glassSubDecoration(
             context,
-            tint: red,
-            borderColor: red.withValues(alpha: 0.24),
+            tint: accent,
+            borderColor: accent.withValues(alpha: 0.28),
             radius: 12,
           ),
-          child: const Text(
-            'Pengaduan ini telah terbukti bersalah berdasarkan investigasi dan disetujui Direktur Utama. Bagian SDM berwenang menetapkan Surat Putusan Sanksi resmi.',
-            style: TextStyle(
-              fontSize: 11.5,
-              color: red,
-              height: 1.4,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text('Nomor Surat Putusan Sanksi *',
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600, color: labelDark)),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _nomorSuratController,
-          decoration: _glassInputDecoration(
-            context,
-            hintText: 'Contoh: SP/SDM/2026/014',
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text('Jenis Sanksi yang Dikenakan *',
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600, color: labelDark)),
-        const SizedBox(height: 6),
-        DropdownButtonFormField<String>(
-          initialValue: _selectedJenisSanksi,
-          items: listJenisSanksi
-              .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-              .toList(),
-          onChanged: (val) {
-            if (val != null) setState(() => _selectedJenisSanksi = val);
-          },
-          decoration: _glassInputDecoration(
-            context,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text('Catatan / Diktum Putusan (Opsional)',
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600, color: labelDark)),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _catatanSdmController,
-          maxLines: 3,
-          decoration: _glassInputDecoration(
-            context,
-            hintText: 'Uraikan isi sanksi atau dasar pertimbangan putusan...',
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text('Unggah Dokumen Surat Putusan (PDF / Scan)',
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600, color: labelDark)),
-        const SizedBox(height: 6),
-        MediaLampiranPicker(
-          controller: _putusanMedia,
-          prefix: 'putusan_${p.nomorPengaduan}',
-          includeFoto: true,
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: ElevatedButton.icon(
-            onPressed: _isProcessing
-                ? null
-                : () async {
-                    final nomor = _nomorSuratController.text.trim();
-                    if (nomor.isEmpty) {
-                      _showSnack('Nomor Surat Putusan wajib diisi.', red);
-                      return;
-                    }
-                    final setuju = await showKonfirmasiDialog(
-                      context: context,
-                      judul: 'Konfirmasi Putusan Sanksi',
-                      pesan:
-                          'Apakah Anda yakin menetapkan sanksi ($_selectedJenisSanksi) dengan nomor surat $nomor dan menyelesaikan pengaduan No. ${p.nomorPengaduan}?',
-                      labelKonfirmasi: 'Ya, Tetapkan',
-                      warnaKonfirmasi: green,
-                      iconHeader: Icons.assignment_turned_in_rounded,
-                    );
-                    if (!setuju) return;
-                    final file = _putusanMedia.dokumen.isNotEmpty
-                        ? _putusanMedia.dokumen.first
-                        : (_putusanMedia.foto.isNotEmpty
-                            ? _putusanMedia.foto.first
-                            : '');
-                    await _jalankan(
-                      () => PengaduanService.sdmPutusanSanksi(
-                        pengaduanId: p.supabaseId ?? widget.pengaduanId,
-                        oleh: oleh,
-                        nomorSuratPutusan: nomor,
-                        jenisSanksi: _selectedJenisSanksi,
-                        fileSuratPutusan: file,
-                        catatan: _catatanSdmController.text.trim().isEmpty
-                            ? null
-                            : _catatanSdmController.text.trim(),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.computer_rounded, color: accent, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Penerbitan SK Sanksi Hanya Melalui Web SIMPEG',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: labelDark,
                       ),
-                      sukses:
-                          'Surat Putusan Sanksi berhasil diterbitkan. Pengaduan selesai.',
-                    );
-                  },
-            icon: const Icon(Icons.assignment_turned_in_rounded, size: 18),
-            label: const Text('Tetapkan Sanksi & Selesaikan Pengaduan'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: green,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          height: 42,
-          child: OutlinedButton.icon(
-            onPressed: _isProcessing ? null : () => _bukaTerbitkanSk(p),
-            icon: const Icon(Icons.description_outlined, size: 16),
-            label: const Text('Buka Form SK Sanksi Lengkap (Opsi Lanjutan)'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF0284C7),
-              side: const BorderSide(color: Color(0xFF0284C7)),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Pengaduan No. ${p.nomorPengaduan} telah terbukti berdasarkan investigasi dan disetujui Direktur Utama. '
+                      'Silakan masuk ke portal Web SIMPEG untuk menerbitkan Surat Keputusan (SK) Sanksi resmi dan mengunggah berkas putusan.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: hintGrey,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ],

@@ -1047,44 +1047,25 @@ class _PengaduanDetailScreenState extends State<PengaduanDetailScreen> {
           children: [
             _buildSectionTitle('Tindak Lanjut SDM'),
             const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton.icon(
-                onPressed: _isProcessing
-                    ? null
-                    : () async {
-                        final res = await _dialogCatatan(
-                          judul: 'Catatan Penyelesaian (opsional)',
-                        );
-                        if (!res.isConfirmed || !mounted) return;
-                        final setuju = await showKonfirmasiDialog(
-                          context: context,
-                          judul: 'Konfirmasi Penyelesaian SDM',
-                          pesan:
-                              'Apakah Anda yakin ingin menandai pengaduan No. ${p.nomorPengaduan} ini selesai?',
-                          labelKonfirmasi: 'Ya, Selesaikan',
-                          warnaKonfirmasi: green,
-                          iconHeader: Icons.task_alt_rounded,
-                        );
-                        if (!setuju) return;
-                        await _jalankan(
-                          () => PengaduanService.sdmSelesaikan(
-                            pengaduanId: p.supabaseId!,
-                            oleh: oleh,
-                            catatan: res.text,
-                          ),
-                          sukses: 'Pengaduan dinyatakan selesai.',
-                        );
-                      },
-                icon: const Icon(Icons.task_alt_rounded),
-                label: const Text('Tandai Selesai'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: green,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                ),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: accent.withValues(alpha: 0.25)),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.computer_rounded, color: accent, size: 20),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Penerbitan SK Sanksi dan penyelesaian tindak lanjut SDM hanya dapat dilakukan melalui Web SIMPEG.',
+                      style: TextStyle(fontSize: 12.5, height: 1.4),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
